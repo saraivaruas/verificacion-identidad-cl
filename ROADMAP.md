@@ -8,7 +8,7 @@ selfie y lee el código del reverso para cruzar RUN y número de documento.
 ## Etapas
 1. **Estructura y modelos:** HECHO (8-dic-2026).
 2. **Detectar caras** (YuNet): HECHO en código (8-dic-2026, `2215dae`); falta probarlo con fotos reales.
-3. **Comparar caras** (alineado + SFace): pendiente.
+3. **Comparar caras** (alineado + SFace): HECHO en código (8-dic-2026, `1f8140a`); falta medir con fotos reales.
 4. **Leer el reverso de la cédula** (QR: RUN y número de documento; dígito verificador del RUT): pendiente.
 5. **Verificador completo** con controles de calidad (una sola cara, tamaño, nitidez, luz): pendiente.
 6. **Página de prueba** con cámara, sin guardar las imágenes: pendiente.

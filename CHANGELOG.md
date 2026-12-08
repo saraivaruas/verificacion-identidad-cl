@@ -5,6 +5,10 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Comparación de caras** (`1f8140a`): `Alineador` gira, escala y recorta la cara a 112×112 dejando ojos, nariz y boca
+  en el lugar de la plantilla de ArcFace (semejanza por mínimos cuadrados con los cinco puntos). `ReconocedorRostros`
+  saca con SFace una huella de 128 números normalizada y compara dos huellas por similitud coseno; el umbral publicado
+  por OpenCV es 0,363 y hay que medirlo con fotos de cédulas reales. Las huellas no se guardan. 18 pruebas.
 - **Detector de caras** (`2215dae`): `DetectorRostros` usa YuNet (640×640, BGR) y devuelve cada cara con su caja, su
   confianza y cinco puntos (ojos, nariz y comisuras), de la más grande a la más chica; las cajas repetidas se unen.
   `Imagen.Cargar` endereza las fotos según la marca EXIF del teléfono, rechaza archivos que no son imagen o de más de
