@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prueba de verificación de identidad</title>
 <style>
-  :root { --borde: #d0d7de; --texto: #1f2328; --suave: #59636e; --ok: #1a7f37; --no: #cf222e; --duda: #9a6700; }
+  :root { --borde: #d0d7de; --texto: #1f2328; --suave: #59636e; --ok: #1a7f37; --no: #cf222e; --duda: #9a6700; --azul: #1f6feb; }
   * { box-sizing: border-box; }
   body { font-family: system-ui, sans-serif; color: var(--texto); max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.45; }
   h1 { font-size: 1.4rem; margin: 0 0 4px; }
@@ -15,17 +15,21 @@
   label { display: block; margin: 8px 0 4px; font-size: .95rem; }
   input[type=text] { width: 100%; max-width: 280px; padding: 8px; border: 1px solid var(--borde); border-radius: 6px; font: inherit; }
   .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-  video, canvas.foto, img.vista { width: 100%; max-width: 360px; border-radius: 8px; background: #000; display: block; }
-  img.vista { background: none; border: 1px solid var(--borde); margin-top: 8px; }
+  .camara { position: relative; width: 100%; max-width: 420px; }
+  video { width: 100%; border-radius: 8px; background: #000; display: block; transform: scaleX(-1); }
+  .instruccion { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 1.3rem; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000; padding: 0 8px; }
+  .flecha { font-size: 2.2rem; display: block; }
+  img.vista { width: 100%; max-width: 360px; border-radius: 8px; display: block; border: 1px solid var(--borde); margin-top: 8px; }
   button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--borde); background: #f6f8fa; cursor: pointer; margin: 8px 8px 0 0; }
-  button.principal { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+  button.principal { background: var(--azul); color: #fff; border-color: var(--azul); }
   button:disabled { opacity: .5; cursor: default; }
+  .estado { color: var(--suave); font-size: .9rem; margin-top: 6px; }
   #resultado { margin-top: 24px; }
   .veredicto { font-size: 1.3rem; font-weight: 700; }
   .Coincide { color: var(--ok); } .NoCoincide { color: var(--no); } .NoConcluyente { color: var(--duda); }
   .recortes { display: flex; gap: 12px; margin: 12px 0; }
   .recortes figure { margin: 0; text-align: center; font-size: .85rem; color: var(--suave); }
-  .recortes img { width: 112px; height: 112px; border-radius: 6px; image-rendering: auto; }
+  .recortes img { width: 112px; height: 112px; border-radius: 6px; }
   table { border-collapse: collapse; font-size: .9rem; margin-top: 8px; }
   td, th { border: 1px solid var(--borde); padding: 4px 8px; text-align: left; }
   .oculto { display: none !important; }
@@ -33,7 +37,7 @@
 </head>
 <body>
 <h1>Prueba de verificación de identidad</h1>
-<p class="aviso">Página de prueba: las fotos se procesan en memoria y no se guardan. No tiene prueba de vida, así que una foto de una foto también puede pasar.</p>
+<p class="aviso">Página de prueba: las fotos se procesan en memoria y no se guardan. Solo se anotan los números de cada prueba (sin fotos, RUN ni número de documento) para calibrar.</p>
 
 <form id="formulario">
   <fieldset>
@@ -57,29 +61,28 @@
   </fieldset>
 
   <fieldset>
-    <legend>2. Selfie</legend>
-    <div class="fila">
-      <div>
-        <video id="video" autoplay playsinline muted class="oculto"></video>
-        <canvas id="foto" class="foto oculto"></canvas>
-        <button type="button" id="encender">Encender cámara</button>
-        <button type="button" id="sacar" disabled>Sacar selfie</button>
-      </div>
-      <div>
-        <label for="selfieArchivo">…o subir una foto</label>
-        <input type="file" id="selfieArchivo" accept="image/*" capture="user">
-      </div>
+    <legend>2. Prueba de vida y selfie</legend>
+    <p class="estado" style="margin-top:0">La cámara te pedirá girar la cabeza en un orden al azar. Gira solo la cabeza, despacio, y vuelve al frente cuando lo indique. Dura unos 12 segundos y al final se verifica sola.</p>
+    <div class="camara">
+      <video id="video" autoplay playsinline muted class="oculto"></video>
+      <div id="instruccion" class="instruccion"></div>
     </div>
+    <button type="button" class="principal" id="iniciarVida">Iniciar prueba de vida</button>
+    <div id="estadoVida" class="estado"></div>
+    <details style="margin-top:12px">
+      <summary>Sin prueba de vida: subir una selfie</summary>
+      <input type="file" id="selfieArchivo" accept="image/*" capture="user">
+      <button type="submit" id="verificar">Verificar con esta foto</button>
+    </details>
   </fieldset>
-
-  <button type="submit" class="principal" id="verificar">Verificar</button>
 </form>
 
 <section id="resultado" class="oculto" aria-live="polite"></section>
 
 <script>
 const $ = id => document.getElementById(id);
-let selfie = null, flujo = null;
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const CUADROS_POR_SEGUNDO = 4;
 
 function vista(input, img) {
   input.addEventListener('change', () => {
@@ -91,57 +94,98 @@ function vista(input, img) {
 vista($('anverso'), $('vistaAnverso'));
 vista($('reverso'), $('vistaReverso'));
 
-$('encender').onclick = async () => {
+function datosCedula() {
+  const datos = new FormData();
+  datos.append('anverso', $('anverso').files[0]);
+  if ($('reverso').files[0]) datos.append('reverso', $('reverso').files[0]);
+  datos.append('run', $('run').value);
+  datos.append('documento', $('documento').value);
+  return datos;
+}
+
+// Cuadro de la cámara tal como llega (sin el efecto espejo de la vista previa), achicado a 640 de ancho.
+function cuadro(video) {
+  const c = document.createElement('canvas');
+  const escala = Math.min(1, 640 / video.videoWidth);
+  c.width = Math.round(video.videoWidth * escala); c.height = Math.round(video.videoHeight * escala);
+  c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+
+$('iniciarVida').onclick = async () => {
+  if (!$('anverso').files[0]) { alert('Primero sube el anverso de la cédula.'); return; }
+  const boton = $('iniciarVida'), video = $('video'), instr = $('instruccion');
+  boton.disabled = true;
+  let flujo;
   try {
     flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
-    $('video').srcObject = flujo;
-    $('video').classList.remove('oculto');
-    $('foto').classList.add('oculto');
-    $('sacar').disabled = false;
   } catch (e) {
     alert('No se pudo usar la cámara: ' + e.message + '\nDesde un teléfono la página debe abrirse con https.');
+    boton.disabled = false; return;
+  }
+  try {
+    video.srcObject = flujo; video.classList.remove('oculto');
+    await new Promise(r => video.readyState >= 2 ? r() : video.onloadeddata = r);
+    const desafio = await (await fetch('desafio', { method: 'POST' })).json();
+
+    // Guion: de frente, y por cada paso girar y volver al frente.
+    const guion = [{ texto: 'Mira de frente a la cámara', ms: 2000 }];
+    for (const p of desafio.pasos) {
+      guion.push({ texto: p === 'izquierda' ? '<span class="flecha">⬅</span>Gira la cabeza hacia tu IZQUIERDA' : '<span class="flecha">➡</span>Gira la cabeza hacia tu DERECHA', ms: 2000 });
+      guion.push({ texto: 'Vuelve al frente', ms: 1600 });
+    }
+
+    const cuadros = [];
+    for (const paso of guion) {
+      instr.innerHTML = paso.texto;
+      const fin = performance.now() + paso.ms;
+      while (performance.now() < fin) {
+        cuadros.push(await cuadro(video));
+        await espera(1000 / CUADROS_POR_SEGUNDO);
+      }
+    }
+    instr.textContent = 'Listo, verificando…';
+    $('estadoVida').textContent = `${cuadros.length} cuadros tomados.`;
+
+    const datos = datosCedula();
+    datos.append('desafio', desafio.id);
+    cuadros.forEach((b, i) => datos.append('cuadros', b, `cuadro${i}.jpg`));
+    await enviar('verificar-vivo', datos);
+  } finally {
+    flujo.getTracks().forEach(t => t.stop());
+    video.classList.add('oculto'); instr.textContent = '';
+    boton.disabled = false; boton.textContent = 'Repetir prueba de vida';
   }
 };
 
-$('sacar').onclick = () => {
-  const v = $('video'), c = $('foto');
-  c.width = v.videoWidth; c.height = v.videoHeight;
-  c.getContext('2d').drawImage(v, 0, 0);
-  c.toBlob(b => { selfie = b; $('selfieArchivo').value = ''; }, 'image/jpeg', 0.92);
-  flujo.getTracks().forEach(t => t.stop());
-  v.classList.add('oculto'); c.classList.remove('oculto');
-  $('sacar').disabled = true; $('encender').textContent = 'Repetir selfie';
+$('formulario').onsubmit = async ev => {
+  ev.preventDefault();
+  const selfie = $('selfieArchivo').files[0];
+  if (!selfie) { alert('Falta la selfie.'); return; }
+  const datos = datosCedula();
+  datos.append('selfie', selfie, 'selfie.jpg');
+  await enviar('verificar', datos);
 };
-
-$('selfieArchivo').addEventListener('change', () => { if ($('selfieArchivo').files[0]) selfie = $('selfieArchivo').files[0]; });
 
 const texto = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nombres = { Coincide: 'Es la misma persona', NoCoincide: 'No es la misma persona', NoConcluyente: 'No concluyente' };
 
-$('formulario').onsubmit = async ev => {
-  ev.preventDefault();
-  if (!selfie) { alert('Falta la selfie.'); return; }
-  const datos = new FormData();
-  datos.append('anverso', $('anverso').files[0]);
-  if ($('reverso').files[0]) datos.append('reverso', $('reverso').files[0]);
-  datos.append('selfie', selfie, 'selfie.jpg');
-  datos.append('run', $('run').value);
-  datos.append('documento', $('documento').value);
-
+async function enviar(ruta, datos) {
   const caja = $('resultado');
   caja.classList.remove('oculto');
   caja.textContent = 'Verificando…';
-  $('verificar').disabled = true;
   try {
-    const resp = await fetch('verificar', { method: 'POST', body: datos });
+    const resp = await fetch(ruta, { method: 'POST', body: datos });
     const r = await resp.json();
     if (!resp.ok) { caja.textContent = r.error || 'Error ' + resp.status; return; }
     const fmt = (x, d = 3) => x == null ? '—' : Number(x).toFixed(d);
-    const medidas = (m) => m ? `<td>${fmt(m.ladoCara, 0)}</td><td>${fmt(m.nitidez, 1)}</td><td>${fmt(m.brillo, 0)}</td><td>${fmt(m.frontalidad, 2)}</td>` : '<td colspan="4">—</td>';
+    const medidas = m => m ? `<td>${fmt(m.ladoCara, 0)}</td><td>${fmt(m.nitidez, 1)}</td><td>${fmt(m.brillo, 0)}</td><td>${fmt(m.frontalidad, 2)}</td>` : '<td colspan="4">—</td>';
+    const v = r.vida;
     caja.innerHTML = `
       <div class="veredicto ${texto(r.veredicto)}">${texto(nombres[r.veredicto] || r.veredicto)}</div>
-      <p>Similitud: <b>${fmt(r.similitud)}</b> (umbral ${fmt(r.umbral)}) · ${r.milisegundos} ms · prueba de vida: ${r.pruebaDeVida ? 'sí' : 'no'}</p>
+      <p>Similitud: <b>${fmt(r.similitud)}</b> (umbral ${fmt(r.umbral)}) · ${r.milisegundos} ms · prueba de vida: <b>${v ? (v.superada ? 'superada' : 'no superada') : 'no se hizo'}</b></p>
       ${r.problemas.length ? '<ul>' + r.problemas.map(p => `<li>${texto(p)}</li>`).join('') + '</ul>' : ''}
+      ${v ? `<p>Pedido: ${texto(v.esperado.join(' → '))}<br>Visto: ${texto(v.visto.join(' → ') || 'nada')}<br>Cuadros con una cara: ${v.cuadrosConUnaCara} de ${v.cuadros}</p>` : ''}
       ${r.recorteCedula ? `<div class="recortes"><figure><img src="${r.recorteCedula}" alt=""><figcaption>Cédula alineada</figcaption></figure><figure><img src="${r.recorteSelfie}" alt=""><figcaption>Selfie alineada</figcaption></figure></div>` : ''}
       <table>
         <tr><th></th><th>Lado cara (px)</th><th>Nitidez</th><th>Brillo</th><th>Frontalidad</th></tr>
@@ -151,10 +195,8 @@ $('formulario').onsubmit = async ev => {
       ${r.reverso ? `<p>Reverso: código ${texto(r.reverso.formato || 'no encontrado')}, RUN ${texto(r.reverso.run || '—')}, documento ${texto(r.reverso.numeroDocumento || '—')}${r.reversoCoincide == null ? '' : r.reversoCoincide ? ' · coincide con lo escrito' : ' · <b>no coincide</b>'}</p>` : ''}`;
   } catch (e) {
     caja.textContent = 'No se pudo verificar: ' + e.message;
-  } finally {
-    $('verificar').disabled = false;
   }
-};
+}
 </script>
 </body>
 </html>
