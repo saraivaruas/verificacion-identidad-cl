@@ -5,6 +5,10 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Registro de las pruebas** (`edc060d`): la página de prueba anota cada verificación en
+  `registros-prueba/verificaciones.jsonl` (una línea por prueba, fuera de git) con el veredicto, la similitud, los
+  problemas y las medidas, para calibrar los umbrales. No anota fotos, caras, huellas faciales, RUN ni número de
+  documento.
 - **Página de prueba** (`8cee506`): `demo/` levanta en `http://localhost:5095` una página para subir el anverso y el
   reverso del carnet, escribir el RUN y el número de documento y sacar la selfie con la cámara del navegador (o subir
   una foto). Muestra el veredicto, la similitud, los problemas, las medidas y las dos caras alineadas. Las fotos se
