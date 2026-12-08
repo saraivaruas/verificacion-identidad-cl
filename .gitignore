@@ -5,3 +5,5 @@ obj/
 modelos/*.onnx
 # Fotos de prueba de personas reales: nunca al repositorio.
 fotos-prueba/
+# Números de las pruebas de la página demo (sin fotos ni RUN): no se versionan.
+registros-prueba/

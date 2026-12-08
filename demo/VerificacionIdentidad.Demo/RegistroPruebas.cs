@@ -1,0 +1,42 @@
+using System.Text.Json;
+using VerificacionIdentidad;
+
+/// <summary>Anota los números de cada verificación en <c>registros-prueba/verificaciones.jsonl</c> (una línea JSON por
+/// prueba) para calibrar los umbrales. Nunca anota fotos, caras recortadas, huellas faciales, RUN ni número de documento:
+/// solo el veredicto, la similitud, los problemas y las medidas. La carpeta está en .gitignore.</summary>
+static class RegistroPruebas
+{
+    private static readonly SemaphoreSlim Candado = new(1, 1);
+    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    public static string Archivo { get; } = Path.Combine(CarpetaRaiz(), "registros-prueba", "verificaciones.jsonl");
+
+    public static async Task Anotar(ResultadoVerificacion r, long milisegundos, object? vida = null)
+    {
+        var linea = JsonSerializer.Serialize(new
+        {
+            fechaUtc = DateTime.UtcNow,
+            veredicto = r.Veredicto.ToString(),
+            r.Similitud,
+            r.Umbral,
+            r.Problemas,
+            r.MedidasSelfie,
+            r.MedidasCedula,
+            reverso = r.Reverso is null ? null : new { r.Reverso.Formato, r.Reverso.Interpretado, r.Reverso.TipoDocumento },
+            r.ReversoCoincide,
+            r.PruebaDeVida,
+            vida,
+            milisegundos,
+        }, Json);
+        await Candado.WaitAsync();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Archivo)!);
+            await File.AppendAllTextAsync(Archivo, linea + Environment.NewLine);
+        }
+        finally { Candado.Release(); }
+    }
+
+    /// <summary>Raíz del repositorio (donde está la carpeta «modelos»), para que el archivo no quede dentro de bin/.</summary>
+    private static string CarpetaRaiz() => Path.GetDirectoryName(Modelos.Carpeta())!;
+}

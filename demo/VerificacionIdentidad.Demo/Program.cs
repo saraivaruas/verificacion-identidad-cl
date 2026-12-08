@@ -30,6 +30,8 @@ app.MapPost("/verificar", async (HttpRequest req, VerificadorIdentidad verificad
         string.IsNullOrWhiteSpace(form["run"]) ? null : form["run"].ToString(),
         string.IsNullOrWhiteSpace(form["documento"]) ? null : form["documento"].ToString());
 
+    await RegistroPruebas.Anotar(r, cronometro.ElapsedMilliseconds);
+
     return Results.Ok(new
     {
         veredicto = r.Veredicto.ToString(),
