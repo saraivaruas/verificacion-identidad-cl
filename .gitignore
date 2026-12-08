@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+# Los modelos (38 MB) no se versionan: se bajan con scripts/descargar-modelos.sh, que comprueba su huella SHA-256.
+modelos/*.onnx
+# Fotos de prueba de personas reales: nunca al repositorio.
+fotos-prueba/

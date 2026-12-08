@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/demo/">
+    <Project Path="demo/VerificacionIdentidad.Demo/VerificacionIdentidad.Demo.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/VerificacionIdentidad/VerificacionIdentidad.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VerificacionIdentidad.Pruebas/VerificacionIdentidad.Pruebas.csproj" />
+  </Folder>
+</Solution>
