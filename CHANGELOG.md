@@ -5,6 +5,12 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Reverso de la cédula** (`4d64721`): `LectorReverso` busca el QR (o el PDF417 de las cédulas anteriores a 2013) y del
+  enlace del Registro Civil saca el RUN, validado con su dígito verificador (`Rut`), el tipo y el número de documento,
+  normalizado con la misma regla que `CedulaHelper` del DataHub. Solo acepta enlaces https a `registrocivil.cl`; el
+  PDF417 se reconoce pero aún no se interpreta. No comprueba la vigencia. 36 pruebas, incluida la lectura de un QR
+  generado dentro de una imagen del tamaño de un reverso; **falta probarlo con el reverso de una cédula real**,
+  sobre todo la cédula nueva de 2025, cuyo QR podría tener otra forma.
 - **Comparación de caras** (`1f8140a`): `Alineador` gira, escala y recorta la cara a 112×112 dejando ojos, nariz y boca
   en el lugar de la plantilla de ArcFace (semejanza por mínimos cuadrados con los cinco puntos). `ReconocedorRostros`
   saca con SFace una huella de 128 números normalizada y compara dos huellas por similitud coseno; el umbral publicado
