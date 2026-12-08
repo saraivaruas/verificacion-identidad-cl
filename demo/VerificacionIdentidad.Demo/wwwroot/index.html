@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de verificación de identidad</title>
+<style>
+  :root { --borde: #d0d7de; --texto: #1f2328; --suave: #59636e; --ok: #1a7f37; --no: #cf222e; --duda: #9a6700; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; color: var(--texto); max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.45; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .aviso { color: var(--suave); margin: 0 0 24px; }
+  fieldset { border: 1px solid var(--borde); border-radius: 8px; padding: 16px; margin: 0 0 16px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  label { display: block; margin: 8px 0 4px; font-size: .95rem; }
+  input[type=text] { width: 100%; max-width: 280px; padding: 8px; border: 1px solid var(--borde); border-radius: 6px; font: inherit; }
+  .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  video, canvas.foto, img.vista { width: 100%; max-width: 360px; border-radius: 8px; background: #000; display: block; }
+  img.vista { background: none; border: 1px solid var(--borde); margin-top: 8px; }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--borde); background: #f6f8fa; cursor: pointer; margin: 8px 8px 0 0; }
+  button.principal { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+  button:disabled { opacity: .5; cursor: default; }
+  #resultado { margin-top: 24px; }
+  .veredicto { font-size: 1.3rem; font-weight: 700; }
+  .Coincide { color: var(--ok); } .NoCoincide { color: var(--no); } .NoConcluyente { color: var(--duda); }
+  .recortes { display: flex; gap: 12px; margin: 12px 0; }
+  .recortes figure { margin: 0; text-align: center; font-size: .85rem; color: var(--suave); }
+  .recortes img { width: 112px; height: 112px; border-radius: 6px; image-rendering: auto; }
+  table { border-collapse: collapse; font-size: .9rem; margin-top: 8px; }
+  td, th { border: 1px solid var(--borde); padding: 4px 8px; text-align: left; }
+  .oculto { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Prueba de verificación de identidad</h1>
+<p class="aviso">Página de prueba: las fotos se procesan en memoria y no se guardan. No tiene prueba de vida, así que una foto de una foto también puede pasar.</p>
+
+<form id="formulario">
+  <fieldset>
+    <legend>1. Cédula de identidad</legend>
+    <div class="fila">
+      <div>
+        <label for="anverso">Anverso (lado de la foto)</label>
+        <input type="file" id="anverso" accept="image/*" capture="environment" required>
+        <img id="vistaAnverso" class="vista oculto" alt="">
+      </div>
+      <div>
+        <label for="reverso">Reverso (lado del código QR), opcional</label>
+        <input type="file" id="reverso" accept="image/*" capture="environment">
+        <img id="vistaReverso" class="vista oculto" alt="">
+      </div>
+    </div>
+    <div class="fila">
+      <div><label for="run">RUN escrito por la persona (opcional)</label><input type="text" id="run" placeholder="12.345.678-5" autocomplete="off"></div>
+      <div><label for="documento">Número de documento escrito (opcional)</label><input type="text" id="documento" placeholder="123.456.789" autocomplete="off"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. Selfie</legend>
+    <div class="fila">
+      <div>
+        <video id="video" autoplay playsinline muted class="oculto"></video>
+        <canvas id="foto" class="foto oculto"></canvas>
+        <button type="button" id="encender">Encender cámara</button>
+        <button type="button" id="sacar" disabled>Sacar selfie</button>
+      </div>
+      <div>
+        <label for="selfieArchivo">…o subir una foto</label>
+        <input type="file" id="selfieArchivo" accept="image/*" capture="user">
+      </div>
+    </div>
+  </fieldset>
+
+  <button type="submit" class="principal" id="verificar">Verificar</button>
+</form>
+
+<section id="resultado" class="oculto" aria-live="polite"></section>
+
+<script>
+const $ = id => document.getElementById(id);
+let selfie = null, flujo = null;
+
+function vista(input, img) {
+  input.addEventListener('change', () => {
+    const f = input.files[0];
+    img.classList.toggle('oculto', !f);
+    if (f) img.src = URL.createObjectURL(f);
+  });
+}
+vista($('anverso'), $('vistaAnverso'));
+vista($('reverso'), $('vistaReverso'));
+
+$('encender').onclick = async () => {
+  try {
+    flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+    $('video').srcObject = flujo;
+    $('video').classList.remove('oculto');
+    $('foto').classList.add('oculto');
+    $('sacar').disabled = false;
+  } catch (e) {
+    alert('No se pudo usar la cámara: ' + e.message + '\nDesde un teléfono la página debe abrirse con https.');
+  }
+};
+
+$('sacar').onclick = () => {
+  const v = $('video'), c = $('foto');
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  c.toBlob(b => { selfie = b; $('selfieArchivo').value = ''; }, 'image/jpeg', 0.92);
+  flujo.getTracks().forEach(t => t.stop());
+  v.classList.add('oculto'); c.classList.remove('oculto');
+  $('sacar').disabled = true; $('encender').textContent = 'Repetir selfie';
+};
+
+$('selfieArchivo').addEventListener('change', () => { if ($('selfieArchivo').files[0]) selfie = $('selfieArchivo').files[0]; });
+
+const texto = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nombres = { Coincide: 'Es la misma persona', NoCoincide: 'No es la misma persona', NoConcluyente: 'No concluyente' };
+
+$('formulario').onsubmit = async ev => {
+  ev.preventDefault();
+  if (!selfie) { alert('Falta la selfie.'); return; }
+  const datos = new FormData();
+  datos.append('anverso', $('anverso').files[0]);
+  if ($('reverso').files[0]) datos.append('reverso', $('reverso').files[0]);
+  datos.append('selfie', selfie, 'selfie.jpg');
+  datos.append('run', $('run').value);
+  datos.append('documento', $('documento').value);
+
+  const caja = $('resultado');
+  caja.classList.remove('oculto');
+  caja.textContent = 'Verificando…';
+  $('verificar').disabled = true;
+  try {
+    const resp = await fetch('verificar', { method: 'POST', body: datos });
+    const r = await resp.json();
+    if (!resp.ok) { caja.textContent = r.error || 'Error ' + resp.status; return; }
+    const fmt = (x, d = 3) => x == null ? '—' : Number(x).toFixed(d);
+    const medidas = (m) => m ? `<td>${fmt(m.ladoCara, 0)}</td><td>${fmt(m.nitidez, 1)}</td><td>${fmt(m.brillo, 0)}</td><td>${fmt(m.frontalidad, 2)}</td>` : '<td colspan="4">—</td>';
+    caja.innerHTML = `
+      <div class="veredicto ${texto(r.veredicto)}">${texto(nombres[r.veredicto] || r.veredicto)}</div>
+      <p>Similitud: <b>${fmt(r.similitud)}</b> (umbral ${fmt(r.umbral)}) · ${r.milisegundos} ms · prueba de vida: ${r.pruebaDeVida ? 'sí' : 'no'}</p>
+      ${r.problemas.length ? '<ul>' + r.problemas.map(p => `<li>${texto(p)}</li>`).join('') + '</ul>' : ''}
+      ${r.recorteCedula ? `<div class="recortes"><figure><img src="${r.recorteCedula}" alt=""><figcaption>Cédula alineada</figcaption></figure><figure><img src="${r.recorteSelfie}" alt=""><figcaption>Selfie alineada</figcaption></figure></div>` : ''}
+      <table>
+        <tr><th></th><th>Lado cara (px)</th><th>Nitidez</th><th>Brillo</th><th>Frontalidad</th></tr>
+        <tr><th>Cédula</th>${medidas(r.medidasCedula)}</tr>
+        <tr><th>Selfie</th>${medidas(r.medidasSelfie)}</tr>
+      </table>
+      ${r.reverso ? `<p>Reverso: código ${texto(r.reverso.formato || 'no encontrado')}, RUN ${texto(r.reverso.run || '—')}, documento ${texto(r.reverso.numeroDocumento || '—')}${r.reversoCoincide == null ? '' : r.reversoCoincide ? ' · coincide con lo escrito' : ' · <b>no coincide</b>'}</p>` : ''}`;
+  } catch (e) {
+    caja.textContent = 'No se pudo verificar: ' + e.message;
+  } finally {
+    $('verificar').disabled = false;
+  }
+};
+</script>
+</body>
+</html>
