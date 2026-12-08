@@ -5,6 +5,13 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Verificador completo** (`b748886`): `VerificadorIdentidad.Verificar(anverso, selfie, reverso?, run?, documento?)`
+  entrega un veredicto (`Coincide`, `NoCoincide` o `NoConcluyente`), la similitud, la lista de problemas en español y
+  las medidas de cada foto. Exige una sola cara en la selfie; en la cédula toma la más grande (la foto chica de
+  seguridad se ignora). Revisa tamaño de la cara, nitidez, luz y que la selfie mire de frente; cerca del umbral (±0,05)
+  responde «no concluyente» para que decida una persona. Si llega el reverso, cruza su RUN y número de documento con
+  lo escrito. **No hay prueba de vida** (`PruebaDeVida` es siempre false): el resultado es una recomendación para el
+  funcionario, no una aprobación automática. Los umbrales de calidad son de partida y deben calibrarse. 43 pruebas.
 - **Reverso de la cédula** (`4d64721`): `LectorReverso` busca el QR (o el PDF417 de las cédulas anteriores a 2013) y del
   enlace del Registro Civil saca el RUN, validado con su dígito verificador (`Rut`), el tipo y el número de documento,
   normalizado con la misma regla que `CedulaHelper` del DataHub. Solo acepta enlaces https a `registrocivil.cl`; el
