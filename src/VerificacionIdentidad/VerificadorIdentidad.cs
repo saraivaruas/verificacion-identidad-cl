@@ -1,0 +1,177 @@
+using SkiaSharp;
+using VerificacionIdentidad.Cedula;
+using VerificacionIdentidad.Imagenes;
+using VerificacionIdentidad.Rostros;
+
+namespace VerificacionIdentidad;
+
+/// <summary>Umbrales de la verificación. Los valores por defecto son de partida y deben calibrarse con fotos reales.</summary>
+public sealed record OpcionesVerificacion
+{
+    /// <summary>Similitud mínima para decir que es la misma persona.</summary>
+    public float UmbralSimilitud { get; init; } = ReconocedorRostros.UmbralOpenCv;
+
+    /// <summary>Alrededor del umbral el resultado es «no concluyente» y decide una persona.</summary>
+    public float MargenDuda { get; init; } = 0.05f;
+
+    public float LadoMinimoCaraSelfie { get; init; } = 120;
+    public float LadoMinimoCaraCedula { get; init; } = 50;
+    public double NitidezMinima { get; init; } = 15;
+    public double BrilloMinimo { get; init; } = 40;
+    public double BrilloMaximo { get; init; } = 225;
+
+    /// <summary>Rango aceptado de <see cref="MedidasCara.Frontalidad"/> para la selfie (fuera de él, la cara está de lado).</summary>
+    public (double Min, double Max) Frontalidad { get; init; } = (0.25, 0.75);
+
+    /// <summary>Devolver los recortes alineados en PNG (solo para la página de prueba: son imágenes biométricas).</summary>
+    public bool IncluirRecortes { get; init; }
+}
+
+public enum Veredicto
+{
+    /// <summary>La selfie y la cédula son de la misma persona según el modelo.</summary>
+    Coincide,
+    /// <summary>Son personas distintas según el modelo.</summary>
+    NoCoincide,
+    /// <summary>No se puede decir: foto mala, falta una cara, el reverso no calza o la similitud está en la zona de duda.</summary>
+    NoConcluyente,
+}
+
+public sealed record ResultadoVerificacion(
+    Veredicto Veredicto,
+    float? Similitud,
+    float Umbral,
+    IReadOnlyList<string> Problemas,
+    MedidasCara? MedidasSelfie,
+    MedidasCara? MedidasCedula,
+    DatosReverso? Reverso,
+    bool? ReversoCoincide,
+    byte[]? RecorteSelfie,
+    byte[]? RecorteCedula)
+{
+    /// <summary>Esta versión no tiene prueba de vida: la selfie podría ser una foto de una foto. El resultado es una
+    /// recomendación para el funcionario, nunca una aprobación automática.</summary>
+    public bool PruebaDeVida => false;
+}
+
+/// <summary>Compara la cara del anverso de la cédula con una selfie y, si se entrega, lee el reverso y lo cruza con el
+/// RUN y el número de documento que escribió la persona. Las imágenes y las huellas faciales solo viven en memoria
+/// durante la llamada. Es seguro usar una misma instancia desde varios hilos.</summary>
+public sealed class VerificadorIdentidad : IDisposable
+{
+    private readonly DetectorRostros _detector;
+    private readonly ReconocedorRostros _reconocedor;
+    private readonly OpcionesVerificacion _op;
+
+    public VerificadorIdentidad(string? carpetaModelos = null, OpcionesVerificacion? opciones = null)
+    {
+        var carpeta = carpetaModelos ?? Modelos.Carpeta();
+        _detector = new DetectorRostros(Path.Combine(carpeta, Modelos.Detector));
+        _reconocedor = new ReconocedorRostros(Path.Combine(carpeta, Modelos.Reconocedor));
+        _op = opciones ?? new OpcionesVerificacion();
+    }
+
+    public ResultadoVerificacion Verificar(byte[] anverso, byte[] selfie, byte[]? reverso = null, string? runEsperado = null, string? documentoEsperado = null)
+    {
+        var problemas = new List<string>();
+
+        DatosReverso? datosReverso = null;
+        bool? reversoCoincide = null;
+        if (reverso is not null)
+        {
+            using var imgReverso = Cargar(reverso, "reverso", problemas, ladoMaximo: 2400);
+            if (imgReverso is not null)
+            {
+                datosReverso = LectorReverso.Leer(imgReverso);
+                reversoCoincide = CruzarReverso(datosReverso, runEsperado, documentoEsperado, problemas);
+            }
+        }
+
+        using var imgCedula = Cargar(anverso, "anverso de la cédula", problemas);
+        using var imgSelfie = Cargar(selfie, "selfie", problemas);
+        var cedula = imgCedula is null ? null : Cara(imgCedula, "la cédula", unaSola: false, _op.LadoMinimoCaraCedula, problemas);
+        var self = imgSelfie is null ? null : Cara(imgSelfie, "la selfie", unaSola: true, _op.LadoMinimoCaraSelfie, problemas);
+
+        float? similitud = null;
+        MedidasCara? medSelfie = null, medCedula = null;
+        byte[]? pngSelfie = null, pngCedula = null;
+        if (cedula is not null && self is not null)
+        {
+            using var recCedula = Alineador.Recortar(imgCedula!, cedula);
+            using var recSelfie = Alineador.Recortar(imgSelfie!, self);
+            medCedula = Calidad.Medir(cedula, recCedula);
+            medSelfie = Calidad.Medir(self, recSelfie);
+            RevisarCalidad(medSelfie, "selfie", problemas, revisarPose: true);
+            RevisarCalidad(medCedula, "foto de la cédula", problemas, revisarPose: false);
+            similitud = ReconocedorRostros.Similitud(_reconocedor.Huella(recCedula), _reconocedor.Huella(recSelfie));
+            if (_op.IncluirRecortes) { pngSelfie = Png(recSelfie); pngCedula = Png(recCedula); }
+        }
+
+        var veredicto = Decidir(similitud, problemas);
+        return new ResultadoVerificacion(veredicto, similitud, _op.UmbralSimilitud, problemas, medSelfie, medCedula, datosReverso, reversoCoincide, pngSelfie, pngCedula);
+    }
+
+    private Veredicto Decidir(float? similitud, List<string> problemas)
+    {
+        if (similitud is not { } s || problemas.Count > 0) return Veredicto.NoConcluyente;
+        if (Math.Abs(s - _op.UmbralSimilitud) < _op.MargenDuda)
+        {
+            problemas.Add("La similitud quedó muy cerca del umbral: que la revise una persona.");
+            return Veredicto.NoConcluyente;
+        }
+        return s >= _op.UmbralSimilitud ? Veredicto.Coincide : Veredicto.NoCoincide;
+    }
+
+    private static SKBitmap? Cargar(byte[] datos, string nombre, List<string> problemas, int ladoMaximo = Imagen.LadoMaximo)
+    {
+        try { return Imagen.Cargar(datos, ladoMaximo); }
+        catch (ImagenInvalidaException e) { problemas.Add($"No se pudo leer el {nombre}: {e.Message}"); return null; }
+    }
+
+    /// <summary>En la selfie se exige una sola cara. En la cédula se toma la más grande: la cédula chilena trae además
+    /// una foto chica de seguridad, que el detector a veces también encuentra.</summary>
+    private Rostro? Cara(SKBitmap img, string donde, bool unaSola, float ladoMinimo, List<string> problemas)
+    {
+        var caras = _detector.Detectar(img);
+        if (caras.Count == 0) { problemas.Add($"No se encontró una cara en {donde}."); return null; }
+        if (unaSola && caras.Count > 1) { problemas.Add($"Hay más de una cara en {donde}."); return null; }
+        var cara = caras[0];
+        if (Math.Min(cara.Caja.Width, cara.Caja.Height) < ladoMinimo)
+            problemas.Add($"La cara de {donde} es muy chica: acerque la cámara.");
+        return cara;
+    }
+
+    private void RevisarCalidad(MedidasCara m, string nombre, List<string> problemas, bool revisarPose)
+    {
+        if (m.Nitidez < _op.NitidezMinima) problemas.Add($"La {nombre} está borrosa.");
+        if (m.Brillo < _op.BrilloMinimo) problemas.Add($"La {nombre} está muy oscura.");
+        if (m.Brillo > _op.BrilloMaximo) problemas.Add($"La {nombre} tiene demasiada luz o reflejo.");
+        if (revisarPose && (m.Frontalidad < _op.Frontalidad.Min || m.Frontalidad > _op.Frontalidad.Max))
+            problemas.Add($"En la {nombre} la cara no mira de frente.");
+    }
+
+    internal static bool CruzarReverso(DatosReverso d, string? runEsperado, string? documentoEsperado, List<string> problemas)
+    {
+        if (d.Formato is null) { problemas.Add("No se encontró el código del reverso de la cédula."); return false; }
+        if (!d.Interpretado) { problemas.Add("El código del reverso no tiene la forma conocida del Registro Civil."); return false; }
+        var ok = true;
+        if (runEsperado is not null && Rut.Leer(runEsperado) is var esperado && esperado != d.Run)
+        { problemas.Add("El RUN del reverso no es el que escribió la persona."); ok = false; }
+        if (documentoEsperado is not null && LectorReverso.NormalizarDocumento(documentoEsperado) != d.NumeroDocumento)
+        { problemas.Add("El número de documento del reverso no es el que escribió la persona."); ok = false; }
+        return ok;
+    }
+
+    private static byte[] Png(SKBitmap b)
+    {
+        using var img = SKImage.FromBitmap(b);
+        using var datos = img.Encode(SKEncodedImageFormat.Png, 100);
+        return datos.ToArray();
+    }
+
+    public void Dispose()
+    {
+        _detector.Dispose();
+        _reconocedor.Dispose();
+    }
+}
