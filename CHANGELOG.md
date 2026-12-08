@@ -5,6 +5,12 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Prueba de vida en la página de prueba** (`2a86923`): «Iniciar prueba de vida» enciende la cámara (vista en espejo),
+  pide al servidor un desafío (`POST /desafio`), muestra en pantalla «mira de frente», «gira hacia tu izquierda o
+  derecha» y «vuelve al frente» según el desafío, toma 4 cuadros por segundo durante unos 12 segundos y los manda a
+  `POST /verificar-vivo`, que usa el cuadro más de frente como selfie. El resultado muestra los giros pedidos y los
+  vistos, y el registro de pruebas anota las frontalidades de cada cuadro para calibrar. La selfie suelta sin prueba
+  de vida sigue disponible. Probado con el servidor: desafío nuevo, rechazo del desafío reutilizado y registro.
 - **Prueba de vida** (`a38bcca`): `Desafios` entrega una secuencia al azar de tres giros de cabeza (izquierda o derecha;
   8 combinaciones), de un solo uso y con 2 minutos de vigencia. `PruebaDeVida` revisa los cuadros que toma la cámara:
   la cabeza debe pasar por frente, giro, frente… en el orden pedido, sosteniendo cada posición al menos 2 cuadros.

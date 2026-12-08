@@ -28,4 +28,6 @@ var r = verificador.Verificar(anverso, selfie, reverso, run: "12.345.678-5", doc
 // r.Veredicto: Coincide | NoCoincide | NoConcluyente; r.Problemas explica por qué.
 ```
 
-El resultado es una recomendación para el funcionario: esta versión no tiene prueba de vida.
+Con prueba de vida: `Desafios.Crear()` entrega la secuencia de giros; la cámara toma los cuadros mientras la persona
+la sigue y `verificador.VerificarConVida(anverso, desafio, cuadros, …)` evalúa todo junto. Aun así el resultado es una
+recomendación para el funcionario, no una aprobación automática.
