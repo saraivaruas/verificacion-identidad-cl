@@ -46,8 +46,12 @@ public static class Calidad
 
     internal static double Frontalidad(SKPoint[] p)
     {
-        // p[0] ojo derecho (a la izquierda en la foto), p[1] ojo izquierdo, p[2] nariz.
-        var dx = p[1].X - p[0].X;
-        return Math.Abs(dx) < 1e-3 ? 0 : (p[2].X - p[0].X) / dx;
+        // Se toma el ojo que está más a la izquierda en la imagen como origen, sin depender del orden del modelo:
+        // 0 = nariz sobre ese ojo, 1 = nariz sobre el otro. Si la persona gira hacia SU izquierda (foto sin espejo),
+        // la nariz se corre a la derecha de la imagen y el valor sube; una foto impresa girada no cambia este valor,
+        // porque en un plano la nariz y los ojos se achican juntos.
+        var (izq, der) = p[0].X <= p[1].X ? (p[0], p[1]) : (p[1], p[0]);
+        var dx = der.X - izq.X;
+        return dx < 1e-3 ? 0 : (p[2].X - izq.X) / dx;
     }
 }

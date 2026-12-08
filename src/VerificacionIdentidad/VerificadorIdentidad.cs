@@ -2,6 +2,7 @@ using SkiaSharp;
 using VerificacionIdentidad.Cedula;
 using VerificacionIdentidad.Imagenes;
 using VerificacionIdentidad.Rostros;
+using VerificacionIdentidad.Vida;
 
 namespace VerificacionIdentidad;
 
@@ -47,11 +48,12 @@ public sealed record ResultadoVerificacion(
     DatosReverso? Reverso,
     bool? ReversoCoincide,
     byte[]? RecorteSelfie,
-    byte[]? RecorteCedula)
+    byte[]? RecorteCedula,
+    ResultadoVida? Vida = null)
 {
-    /// <summary>Esta versión no tiene prueba de vida: la selfie podría ser una foto de una foto. El resultado es una
-    /// recomendación para el funcionario, nunca una aprobación automática.</summary>
-    public bool PruebaDeVida => false;
+    /// <summary>true solo si la selfie salió de una prueba de vida superada. Aun así el resultado es una recomendación
+    /// para el funcionario, nunca una aprobación automática (ver los límites en <see cref="Vida.PruebaDeVida"/>).</summary>
+    public bool PruebaDeVida => Vida?.Superada == true;
 }
 
 /// <summary>Compara la cara del anverso de la cédula con una selfie y, si se entrega, lee el reverso y lo cruza con el
@@ -62,18 +64,54 @@ public sealed class VerificadorIdentidad : IDisposable
     private readonly DetectorRostros _detector;
     private readonly ReconocedorRostros _reconocedor;
     private readonly OpcionesVerificacion _op;
+    private readonly PruebaDeVida _vida;
 
-    public VerificadorIdentidad(string? carpetaModelos = null, OpcionesVerificacion? opciones = null)
+    public VerificadorIdentidad(string? carpetaModelos = null, OpcionesVerificacion? opciones = null, OpcionesVida? opcionesVida = null)
     {
         var carpeta = carpetaModelos ?? Modelos.Carpeta();
         _detector = new DetectorRostros(Path.Combine(carpeta, Modelos.Detector));
         _reconocedor = new ReconocedorRostros(Path.Combine(carpeta, Modelos.Reconocedor));
         _op = opciones ?? new OpcionesVerificacion();
+        _vida = new PruebaDeVida(_detector, _reconocedor, opcionesVida);
     }
 
+    /// <summary>Verificación con una selfie suelta, sin prueba de vida.</summary>
     public ResultadoVerificacion Verificar(byte[] anverso, byte[] selfie, byte[]? reverso = null, string? runEsperado = null, string? documentoEsperado = null)
     {
         var problemas = new List<string>();
+        using var imgSelfie = Cargar(selfie, "selfie", problemas);
+        var self = imgSelfie is null ? null : Cara(imgSelfie, "la selfie", unaSola: true, _op.LadoMinimoCaraSelfie, problemas);
+        return Comparar(anverso, imgSelfie, self, reverso, runEsperado, documentoEsperado, problemas, null);
+    }
+
+    /// <summary>Verificación con prueba de vida: <paramref name="cuadros"/> son las fotos que tomó la cámara mientras la
+    /// persona seguía el <paramref name="desafio"/>. La selfie que se compara con la cédula es el cuadro más de frente de
+    /// esa misma toma. Si la prueba de vida no se supera, el veredicto es «no concluyente».</summary>
+    public ResultadoVerificacion VerificarConVida(byte[] anverso, Desafio desafio, IReadOnlyList<byte[]> cuadros, byte[]? reverso = null, string? runEsperado = null, string? documentoEsperado = null)
+    {
+        var problemas = new List<string>();
+        var imagenes = new List<SKBitmap>();
+        try
+        {
+            foreach (var c in cuadros.Take(new OpcionesVida().CuadrosMaximos + 1))
+            {
+                try { imagenes.Add(Imagen.Cargar(c, ladoMaximo: 640)); }
+                catch (ImagenInvalidaException) { problemas.Add("Un cuadro de la cámara no se pudo leer."); break; }
+            }
+            var vida = _vida.Evaluar(desafio, imagenes, out var mejor);
+            problemas.AddRange(vida.Problemas);
+            if (mejor is { } m && Math.Min(m.Cara.Caja.Width, m.Cara.Caja.Height) < _op.LadoMinimoCaraSelfie * 640f / Imagen.LadoMaximo)
+                problemas.Add("La cara de la selfie es muy chica: acerque la cámara.");
+            return Comparar(anverso, mejor?.Imagen, mejor?.Cara, reverso, runEsperado, documentoEsperado, problemas, vida);
+        }
+        finally
+        {
+            foreach (var i in imagenes) i.Dispose();
+        }
+    }
+
+    private ResultadoVerificacion Comparar(byte[] anverso, SKBitmap? imgSelfie, Rostro? self, byte[]? reverso, string? runEsperado, string? documentoEsperado, List<string> problemas, ResultadoVida? vida)
+    {
 
         DatosReverso? datosReverso = null;
         bool? reversoCoincide = null;
@@ -88,9 +126,7 @@ public sealed class VerificadorIdentidad : IDisposable
         }
 
         using var imgCedula = Cargar(anverso, "anverso de la cédula", problemas);
-        using var imgSelfie = Cargar(selfie, "selfie", problemas);
         var cedula = imgCedula is null ? null : Cara(imgCedula, "la cédula", unaSola: false, _op.LadoMinimoCaraCedula, problemas);
-        var self = imgSelfie is null ? null : Cara(imgSelfie, "la selfie", unaSola: true, _op.LadoMinimoCaraSelfie, problemas);
 
         float? similitud = null;
         MedidasCara? medSelfie = null, medCedula = null;
@@ -108,7 +144,7 @@ public sealed class VerificadorIdentidad : IDisposable
         }
 
         var veredicto = Decidir(similitud, problemas);
-        return new ResultadoVerificacion(veredicto, similitud, _op.UmbralSimilitud, problemas, medSelfie, medCedula, datosReverso, reversoCoincide, pngSelfie, pngCedula);
+        return new ResultadoVerificacion(veredicto, similitud, _op.UmbralSimilitud, problemas, medSelfie, medCedula, datosReverso, reversoCoincide, pngSelfie, pngCedula, vida);
     }
 
     private Veredicto Decidir(float? similitud, List<string> problemas)
