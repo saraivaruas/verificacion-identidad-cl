@@ -5,6 +5,11 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Página de prueba** (`8cee506`): `demo/` levanta en `http://localhost:5095` una página para subir el anverso y el
+  reverso del carnet, escribir el RUN y el número de documento y sacar la selfie con la cámara del navegador (o subir
+  una foto). Muestra el veredicto, la similitud, los problemas, las medidas y las dos caras alineadas. Las fotos se
+  procesan en memoria y no se guardan; es solo para el equipo de desarrollo (sin sesión). Probada en el navegador
+  con imágenes sin caras.
 - **Verificador completo** (`b748886`): `VerificadorIdentidad.Verificar(anverso, selfie, reverso?, run?, documento?)`
   entrega un veredicto (`Coincide`, `NoCoincide` o `NoConcluyente`), la similitud, la lista de problemas en español y
   las medidas de cada foto. Exige una sola cara en la selfie; en la cédula toma la más grande (la foto chica de
