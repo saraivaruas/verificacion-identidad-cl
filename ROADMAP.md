@@ -1,0 +1,19 @@
+# Plan — VerificacionIdentidad
+
+## Objetivo
+Cerrar el hueco anotado en el ROADMAP del DataHub (punto 7, C2): hoy se comprueba que el número de documento
+corresponde al RUN, pero no que quien lo escribe sea el titular. La librería compara la cara de la cédula con una
+selfie y lee el código del reverso para cruzar RUN y número de documento.
+
+## Etapas
+1. **Estructura y modelos:** HECHO (8-dic-2026).
+2. **Detectar caras** (YuNet): pendiente.
+3. **Comparar caras** (alineado + SFace): pendiente.
+4. **Leer el reverso de la cédula** (QR: RUN y número de documento; dígito verificador del RUT): pendiente.
+5. **Verificador completo** con controles de calidad (una sola cara, tamaño, nitidez, luz): pendiente.
+6. **Página de prueba** con cámara, sin guardar las imágenes: pendiente.
+7. **Prueba de vida** (que la selfie no sea una foto de una pantalla o impresión): pendiente; sin ella la comparación
+   se puede engañar con una foto del titular.
+8. **Medir con personas reales** (aciertos y falsos aceptados) y fijar el umbral: pendiente.
+9. **Integrar al DataHub:** solo si la etapa 8 da buenos resultados y la Municipalidad aprueba el tratamiento de datos
+   biométricos (dato sensible, Ley 21.719: consentimiento expreso, plazo de conservación, DH-05 y Política).
