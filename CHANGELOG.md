@@ -5,6 +5,15 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Prueba de vida** (`a38bcca`): `Desafios` entrega una secuencia al azar de tres giros de cabeza (izquierda o derecha;
+  8 combinaciones), de un solo uso y con 2 minutos de vigencia. `PruebaDeVida` revisa los cuadros que toma la cámara:
+  la cabeza debe pasar por frente, giro, frente… en el orden pedido, sosteniendo cada posición al menos 2 cuadros.
+  Una foto impresa o en pantalla no supera el giro, porque al girarla la nariz no se corre respecto de los ojos. Además
+  exige una sola cara y que sea la misma persona en toda la toma. `VerificadorIdentidad.VerificarConVida` usa como
+  selfie el cuadro más de frente de esa toma; si la prueba falla, el veredicto es «no concluyente». La frontalidad ya no
+  depende del orden en que el modelo entrega los ojos. **Límites:** no detecta máscaras 3D ni una videollamada que siga
+  la secuencia en vivo; un video grabado acierta 1 de 8 veces. Los umbrales (giro 0,17, frente 0,09) son de partida.
+  57 pruebas; **falta probarla con personas**.
 - **Registro de las pruebas** (`edc060d`): la página de prueba anota cada verificación en
   `registros-prueba/verificaciones.jsonl` (una línea por prueba, fuera de git) con el veredicto, la similitud, los
   problemas y las medidas, para calibrar los umbrales. No anota fotos, caras, huellas faciales, RUN ni número de

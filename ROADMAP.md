@@ -12,8 +12,9 @@ selfie y lee el código del reverso para cruzar RUN y número de documento.
 4. **Leer el reverso de la cédula** (QR: RUN y número de documento; dígito verificador del RUT): HECHO en código (8-dic-2026, `4d64721`); falta probar con cédulas reales (la nueva de 2025 incluida) e interpretar el PDF417 de las antiguas.
 5. **Verificador completo** con controles de calidad (una sola cara, tamaño, nitidez, luz, cara de frente): HECHO en código (8-dic-2026, `b748886`); umbrales por calibrar.
 6. **Página de prueba** con cámara, sin guardar las imágenes: HECHO (8-dic-2026, `8cee506`).
-7. **Prueba de vida** (que la selfie no sea una foto de una pantalla o impresión): pendiente; sin ella la comparación
-   se puede engañar con una foto del titular.
+7. **Prueba de vida** (que la selfie no sea una foto de una pantalla o impresión): HECHA en código como prueba activa
+   de giros al azar (8-dic-2026, `a38bcca`); falta probarla con personas y calibrar. Una prueba pasiva (modelo
+   antisuplantación) o certificada (iBeta) queda para después.
 8. **Medir con personas reales** (aciertos y falsos aceptados) y fijar el umbral: pendiente.
 9. **Integrar al DataHub:** solo si la etapa 8 da buenos resultados y la Municipalidad aprueba el tratamiento de datos
    biométricos (dato sensible, Ley 21.719: consentimiento expreso, plazo de conservación, DH-05 y Política).
