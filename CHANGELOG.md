@@ -5,6 +5,11 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Foto del carnet con la cámara** (`ae7a87a`): junto a cada lado del carnet hay un botón «Sacar foto con la cámara»
+  para quien no tiene la foto guardada. Abre la cámara trasera del teléfono (o la del computador), sin espejo, a la
+  mayor resolución disponible y con un recuadro del tamaño de una cédula como guía; la foto queda como si se hubiera
+  subido. Probado en el navegador que la foto elegida se usa y se muestra; **falta probar la captura con una cámara
+  real** (el navegador de pruebas no tiene cámara).
 - **Prueba de vida y selfie obligatorias** (`da726d3`): `VerificarConVida` ahora exige también la selfie, una foto
   quieta y nítida que la cámara saca al terminar los giros (cuenta 3, 2, 1), en la misma sesión. La selfie debe ser
   de la misma persona que hizo la prueba de vida (similitud mínima 0,55; las caras de frente de una misma toma dieron
