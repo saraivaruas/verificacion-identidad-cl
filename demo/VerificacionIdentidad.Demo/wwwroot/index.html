@@ -42,6 +42,12 @@
   .guia { position: absolute; left: 8%; right: 8%; top: 50%; aspect-ratio: 85.6 / 54; transform: translateY(-50%); border: 3px dashed rgba(255,255,255,.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
   .guia.cuadrada { left: 50%; right: auto; height: 65%; aspect-ratio: 1; transform: translate(-50%, -50%); }
   .camara { overflow: hidden; border-radius: 8px; }
+  dialog#modalVida { border: none; border-radius: 12px; padding: 20px; width: min(560px, 96vw); max-height: 96vh; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  dialog#modalVida::backdrop { background: rgba(15,20,30,.7); }
+  dialog#modalVida h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  dialog#modalVida .camara { max-width: none; }
+  .candado { background: #eef6ee; border: 1px solid #b7dfb9; border-radius: 8px; padding: 10px 12px; font-size: .9rem; margin-top: 12px; }
+  .constancia { font-family: ui-monospace, monospace; font-size: .85rem; background: #f6f8fa; border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -84,17 +90,22 @@
 
   <fieldset>
     <legend>2. Prueba de vida y selfie</legend>
-    <p class="estado" style="margin-top:0">La cámara te pedirá girar la cabeza en un orden al azar. Gira solo la cabeza, despacio, y vuelve al frente cuando lo indique. Al final quédate quieto mirando de frente para la selfie. Dura unos 15 segundos y se verifica sola.</p>
-    <div class="camara">
-      <video id="video" autoplay playsinline muted class="oculto"></video>
-      <div id="instruccion" class="instruccion"></div>
-    </div>
+    <p class="estado" style="margin-top:0">Se abre una ventana con la cámara. Te pedirá girar la cabeza en un orden al azar y al final sacará la selfie. Dura unos 15 segundos y se verifica sola. Las fotos se usan solo para esta verificación y se borran apenas termina.</p>
     <button type="button" class="principal" id="iniciarVida">Iniciar prueba de vida</button>
-    <div id="estadoVida" class="estado"></div>
   </fieldset>
 </form>
 
-<section id="resultado" class="oculto" aria-live="polite"></section>
+<dialog id="modalVida" aria-labelledby="tituloVida">
+  <h2 id="tituloVida">Prueba de vida y selfie</h2>
+  <p class="estado" id="ayudaVida" style="margin-top:0">Gira solo la cabeza, despacio, y vuelve al frente cuando se indique. Al final quédate quieto mirando de frente.</p>
+  <div class="camara" id="camaraVida">
+    <video id="video" autoplay playsinline muted></video>
+    <div id="instruccion" class="instruccion"></div>
+  </div>
+  <div id="estadoVida" class="estado"></div>
+  <section id="resultado" class="oculto" aria-live="polite"></section>
+  <button type="button" id="cerrarVida">Cancelar</button>
+</dialog>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -258,17 +269,25 @@ $('iniciarVida').onclick = async () => {
   if (!fotos.anverso || !validas.anverso) { alert('Primero saca o sube una foto del anverso del carnet que se vea bien (debe salir ✔).'); return; }
   if (fotos.reverso && !validas.reverso) { alert('Espera a que se revise la foto del reverso o saca otra.'); return; }
   cerrarCamaraCarnet();
-  const boton = $('iniciarVida'), video = $('video'), instr = $('instruccion');
+  const boton = $('iniciarVida'), video = $('video'), instr = $('instruccion'), modal = $('modalVida');
+  const sesion = ++sesionVida;
   boton.disabled = true;
+  $('resultado').classList.add('oculto'); $('resultado').innerHTML = '';
+  $('camaraVida').classList.remove('oculto'); $('ayudaVida').classList.remove('oculto');
+  $('estadoVida').textContent = ''; $('cerrarVida').textContent = 'Cancelar';
+  modal.showModal();
   let flujo;
   try {
     flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
   } catch (e) {
+    modal.close();
     alert('No se pudo usar la cámara: ' + e.message + '\nDesde un teléfono la página debe abrirse con https.');
     boton.disabled = false; return;
   }
+  flujoVida = flujo;
+  let cuadros = [], selfie = null;
   try {
-    video.srcObject = flujo; video.classList.remove('oculto');
+    video.srcObject = flujo;
     await new Promise(r => video.readyState >= 2 ? r() : video.onloadeddata = r);
     const desafio = await (await fetch('desafio', { method: 'POST' })).json();
 
@@ -279,32 +298,62 @@ $('iniciarVida').onclick = async () => {
       guion.push({ texto: 'Vuelve al frente', ms: 1600 });
     }
 
-    const cuadros = [];
     for (const paso of guion) {
       instr.innerHTML = paso.texto;
       const fin = performance.now() + paso.ms;
       while (performance.now() < fin) {
+        if (sesion !== sesionVida) return;       // se canceló
         cuadros.push(await cuadro(video));
         await espera(1000 / CUADROS_POR_SEGUNDO);
       }
     }
     // Selfie: foto quieta y nítida, de la misma sesión de cámara, a resolución completa.
     for (const n of ['3', '2', '1']) { instr.innerHTML = `Selfie: quédate quieto mirando de frente<span class="flecha">${n}</span>`; await espera(700); }
-    const selfie = await cuadro(video, 1600, 0.92);
-    instr.textContent = 'Listo, verificando…';
-    $('estadoVida').textContent = `${cuadros.length} cuadros y la selfie tomados.`;
+    if (sesion !== sesionVida) return;
+    selfie = await cuadro(video, 1600, 0.92);
+    // La cámara se apaga en cuanto se tiene lo necesario.
+    flujo.getTracks().forEach(t => t.stop()); video.srcObject = null;
+    $('camaraVida').classList.add('oculto'); $('ayudaVida').classList.add('oculto');
+    $('estadoVida').textContent = `${cuadros.length} cuadros y la selfie tomados. Verificando…`;
 
     const datos = datosCedula();
     datos.append('desafio', desafio.id);
     datos.append('selfie', selfie, 'selfie.jpg');
     cuadros.forEach((b, i) => datos.append('cuadros', b, `cuadro${i}.jpg`));
-    await enviar('verificar-vivo', datos);
+    const llego = await enviar('verificar-vivo', datos);
+    if (llego) borrarImagenes();
   } finally {
-    flujo.getTracks().forEach(t => t.stop());
-    video.classList.add('oculto'); instr.textContent = '';
+    // Pase lo que pase, los cuadros y la selfie no quedan en la página.
+    cuadros.length = 0; cuadros = null; selfie = null;
+    flujo.getTracks().forEach(t => t.stop()); video.srcObject = null; instr.textContent = '';
+    if (flujoVida === flujo) flujoVida = null;
     boton.disabled = false; boton.textContent = 'Repetir prueba de vida';
+    $('cerrarVida').textContent = 'Cerrar';
   }
 };
+
+// Cerrar o cancelar el modal (también con Esc): se apaga la cámara y lo que se estaba tomando se descarta.
+let sesionVida = 0, flujoVida = null;
+function cerrarVida() {
+  sesionVida++;
+  if (flujoVida) flujoVida.getTracks().forEach(t => t.stop());
+  flujoVida = null;
+  $('modalVida').close();
+}
+$('cerrarVida').onclick = cerrarVida;
+$('modalVida').addEventListener('cancel', ev => { ev.preventDefault(); cerrarVida(); });
+
+// Después de verificar se borran del navegador las fotos del carnet (y sus vistas previas): solo sirvieron para esto.
+function borrarImagenes() {
+  for (const lado of ['anverso', 'reverso']) {
+    const img = $(vistas[lado]);
+    if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+    img.removeAttribute('src'); img.classList.add('oculto');
+    fotos[lado] = null; validas[lado] = false; $(lado).value = '';
+    $(revisiones[lado]).className = 'revision'; $(revisiones[lado]).textContent = '';
+  }
+  $('iniciarVida').textContent = 'Iniciar prueba de vida';
+}
 
 $('formulario').onsubmit = ev => ev.preventDefault();
 
@@ -316,9 +365,10 @@ async function enviar(ruta, datos) {
   caja.classList.remove('oculto');
   caja.textContent = 'Verificando…';
   try {
-    const resp = await fetch(ruta, { method: 'POST', body: datos });
+    const resp = await fetch(ruta, { method: 'POST', body: datos, cache: 'no-store' });
     const r = await resp.json();
-    if (!resp.ok) { caja.textContent = r.error || 'Error ' + resp.status; return; }
+    $('estadoVida').textContent = '';
+    if (!resp.ok) { caja.textContent = r.error || 'Error ' + resp.status; return false; }
     const fmt = (x, d = 3) => x == null ? '—' : Number(x).toFixed(d);
     const medidas = m => m ? `<td>${fmt(m.ladoCara, 0)}</td><td>${fmt(m.nitidez, 1)}</td><td>${fmt(m.brillo, 0)}</td><td>${fmt(m.frontalidad, 2)}</td>` : '<td colspan="4">—</td>';
     const v = r.vida;
@@ -328,15 +378,18 @@ async function enviar(ruta, datos) {
       ${r.problemas.length ? '<ul>' + r.problemas.map(p => `<li>${texto(p)}</li>`).join('') + '</ul>' : ''}
       ${r.similitudSelfieVida != null ? `<p>Selfie vs. prueba de vida: ${fmt(r.similitudSelfieVida)} (mínimo 0.55)</p>` : ''}
       ${v ? `<p>Pedido: ${texto(v.esperado.join(' → '))}<br>Visto: ${texto(v.visto.join(' → ') || 'nada')}<br>Cuadros con una cara: ${v.cuadrosConUnaCara} de ${v.cuadros}</p>` : ''}
-      ${r.recorteCedula ? `<div class="recortes"><figure><img src="${r.recorteCedula}" alt=""><figcaption>Cédula alineada</figcaption></figure><figure><img src="${r.recorteSelfie}" alt=""><figcaption>Selfie alineada</figcaption></figure></div>` : ''}
       <table>
         <tr><th></th><th>Lado cara (px)</th><th>Nitidez</th><th>Brillo</th><th>Frontalidad</th></tr>
         <tr><th>Cédula</th>${medidas(r.medidasCedula)}</tr>
         <tr><th>Selfie</th>${medidas(r.medidasSelfie)}</tr>
       </table>
-      ${r.reverso ? `<p>Reverso: código ${texto(r.reverso.formato || 'no encontrado')}, RUN ${texto(r.reverso.run || '—')}, documento ${texto(r.reverso.numeroDocumento || '—')}${r.reversoCoincide == null ? '' : r.reversoCoincide ? ' · coincide con lo escrito' : ' · <b>no coincide</b>'}</p>` : ''}`;
+      ${r.reverso ? `<p>Reverso: código ${texto(r.reverso.formato || 'no encontrado')}, RUN ${texto(r.reverso.run || '—')}, documento ${texto(r.reverso.numeroDocumento || '—')}${r.reversoCoincide == null ? '' : r.reversoCoincide ? ' · coincide con lo escrito' : ' · <b>no coincide</b>'}</p>` : ''}
+      <div class="candado">🔒 Las fotos del carnet, los cuadros de la prueba de vida y la selfie <b>ya se borraron</b> de este navegador y del servidor: se usaron solo para esta verificación. En la cuenta quedaría únicamente esta constancia:
+        <div class="constancia">${texto(JSON.stringify(r.constancia, null, 2))}</div></div>`;
+    return true;
   } catch (e) {
     caja.textContent = 'No se pudo verificar: ' + e.message;
+    return false;
   }
 }
 </script>
