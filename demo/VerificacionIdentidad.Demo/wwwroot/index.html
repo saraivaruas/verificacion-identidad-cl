@@ -33,6 +33,10 @@
   table { border-collapse: collapse; font-size: .9rem; margin-top: 8px; }
   td, th { border: 1px solid var(--borde); padding: 4px 8px; text-align: left; }
   .oculto { display: none !important; }
+  #panelCarnet { margin-top: 16px; }
+  #panelCarnet .camara { max-width: 560px; }
+  #videoCarnet { transform: none; }
+  .guia { position: absolute; left: 8%; right: 8%; top: 50%; aspect-ratio: 85.6 / 54; transform: translateY(-50%); border: 3px dashed rgba(255,255,255,.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
 </style>
 </head>
 <body>
@@ -45,18 +49,29 @@
     <div class="fila">
       <div>
         <label for="anverso">Anverso (lado de la foto)</label>
-        <input type="file" id="anverso" accept="image/*" capture="environment" required>
+        <input type="file" id="anverso" accept="image/*">
+        <button type="button" data-camara="anverso">Sacar foto con la cámara</button>
         <img id="vistaAnverso" class="vista oculto" alt="">
       </div>
       <div>
         <label for="reverso">Reverso (lado del código QR), opcional</label>
-        <input type="file" id="reverso" accept="image/*" capture="environment">
+        <input type="file" id="reverso" accept="image/*">
+        <button type="button" data-camara="reverso">Sacar foto con la cámara</button>
         <img id="vistaReverso" class="vista oculto" alt="">
       </div>
     </div>
     <div class="fila">
       <div><label for="run">RUN escrito por la persona (opcional)</label><input type="text" id="run" placeholder="12.345.678-5" autocomplete="off"></div>
       <div><label for="documento">Número de documento escrito (opcional)</label><input type="text" id="documento" placeholder="123.456.789" autocomplete="off"></div>
+    </div>
+    <div id="panelCarnet" class="oculto">
+      <p id="tituloCarnet" class="estado" style="margin-top:0"></p>
+      <div class="camara">
+        <video id="videoCarnet" autoplay playsinline muted></video>
+        <div class="guia"></div>
+      </div>
+      <button type="button" class="principal" id="capturarCarnet">Capturar</button>
+      <button type="button" id="cancelarCarnet">Cancelar</button>
     </div>
   </fieldset>
 
@@ -79,20 +94,54 @@ const $ = id => document.getElementById(id);
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const CUADROS_POR_SEGUNDO = 4;
 
-function vista(input, img) {
-  input.addEventListener('change', () => {
-    const f = input.files[0];
-    img.classList.toggle('oculto', !f);
-    if (f) img.src = URL.createObjectURL(f);
-  });
+// Foto de cada lado del carnet: viene del archivo elegido o de la cámara (la última que se haya hecho).
+const fotos = { anverso: null, reverso: null };
+const vistas = { anverso: 'vistaAnverso', reverso: 'vistaReverso' };
+function mostrar(lado, blob) {
+  fotos[lado] = blob;
+  const img = $(vistas[lado]);
+  img.classList.toggle('oculto', !blob);
+  if (blob) img.src = URL.createObjectURL(blob);
 }
-vista($('anverso'), $('vistaAnverso'));
-vista($('reverso'), $('vistaReverso'));
+for (const lado of ['anverso', 'reverso'])
+  $(lado).addEventListener('change', () => mostrar(lado, $(lado).files[0] || null));
+
+// Cámara para el carnet: la trasera en el teléfono, sin espejo (para que el texto se lea derecho) y a la mayor
+// resolución que dé, porque la cara del carnet es chica y el QR necesita detalle.
+let flujoCarnet = null, ladoCarnet = null;
+function cerrarCamaraCarnet() {
+  if (flujoCarnet) flujoCarnet.getTracks().forEach(t => t.stop());
+  flujoCarnet = null; ladoCarnet = null;
+  $('panelCarnet').classList.add('oculto');
+}
+document.querySelectorAll('[data-camara]').forEach(b => b.onclick = async () => {
+  cerrarCamaraCarnet();
+  ladoCarnet = b.dataset.camara;
+  try {
+    flujoCarnet = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+  } catch (e) {
+    alert('No se pudo usar la cámara: ' + e.message + '\nDesde un teléfono la página debe abrirse con https.');
+    ladoCarnet = null; return;
+  }
+  $('tituloCarnet').textContent = ladoCarnet === 'anverso'
+    ? 'Pon el lado de la foto del carnet dentro del recuadro, sin reflejos, y pulsa Capturar.'
+    : 'Pon el lado del código QR dentro del recuadro, bien enfocado, y pulsa Capturar.';
+  $('videoCarnet').srcObject = flujoCarnet;
+  $('panelCarnet').classList.remove('oculto');
+});
+$('cancelarCarnet').onclick = cerrarCamaraCarnet;
+$('capturarCarnet').onclick = async () => {
+  const lado = ladoCarnet;
+  const foto = await cuadro($('videoCarnet'), 1920, 0.95);
+  $(lado).value = '';
+  mostrar(lado, foto);
+  cerrarCamaraCarnet();
+};
 
 function datosCedula() {
   const datos = new FormData();
-  datos.append('anverso', $('anverso').files[0]);
-  if ($('reverso').files[0]) datos.append('reverso', $('reverso').files[0]);
+  datos.append('anverso', fotos.anverso, 'anverso.jpg');
+  if (fotos.reverso) datos.append('reverso', fotos.reverso, 'reverso.jpg');
   datos.append('run', $('run').value);
   datos.append('documento', $('documento').value);
   return datos;
@@ -109,7 +158,8 @@ function cuadro(video, ancho = 640, calidad = 0.85) {
 }
 
 $('iniciarVida').onclick = async () => {
-  if (!$('anverso').files[0]) { alert('Primero sube el anverso de la cédula.'); return; }
+  if (!fotos.anverso) { alert('Primero sube o fotografía el anverso de la cédula.'); return; }
+  cerrarCamaraCarnet();
   const boton = $('iniciarVida'), video = $('video'), instr = $('instruccion');
   boton.disabled = true;
   let flujo;
