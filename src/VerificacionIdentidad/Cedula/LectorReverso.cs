@@ -24,11 +24,26 @@ public static class LectorReverso
     /// <summary>Busca el código con varios intentos, de más barato a más caro, y se detiene en el primero que lo lee:
     /// la imagen completa con dos formas de pasar a blanco y negro, achicada, agrandada y por cuadrantes agrandados.
     /// Una foto sacada con la cámara de un computador (8-dic) no se leyó con un solo intento sobre la imagen completa.</summary>
-    public static DatosReverso Leer(SKBitmap reverso)
+    /// <param name="rapido">Solo los intentos baratos (imagen completa con las dos formas de blanco y negro, y agrandada si es
+    /// chica): para el escaneo continuo de la cámara, que manda varias fotos por segundo con el código ya llenando la
+    /// imagen.</param>
+    public static DatosReverso Leer(SKBitmap reverso, bool rapido = false)
     {
-        var r = Intentos(reverso).Select(Decodificar).FirstOrDefault(x => x is not null);
+        var intentos = rapido ? IntentosRapidos(reverso) : Intentos(reverso);
+        var r = intentos.Select(Decodificar).FirstOrDefault(x => x is not null);
         if (r is null) return DatosReverso.SinCodigo;
         return r.BarcodeFormat == BarcodeFormat.QR_CODE ? InterpretarQr(r.Text) : new DatosReverso("PDF417", null, null, null, false);
+    }
+
+    private static IEnumerable<(SKBitmap Imagen, bool Histograma)> IntentosRapidos(SKBitmap img)
+    {
+        yield return (img, false);
+        yield return (img, true);
+        if (Math.Max(img.Width, img.Height) < 900)
+        {
+            using var grande = Escalar(img, new SKRectI(0, 0, img.Width, img.Height), 2f);
+            if (grande is not null) yield return (grande, false);
+        }
     }
 
     private static IEnumerable<(SKBitmap Imagen, bool Histograma)> Intentos(SKBitmap img)

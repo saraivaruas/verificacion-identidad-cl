@@ -117,3 +117,23 @@ public class LectorReversoRobustoPruebas
         Assert.Equal("12345678-5", d.Run?.ToString());
     }
 }
+
+public class LecturaRapidaPruebas
+{
+    [Fact]
+    public void La_lectura_rapida_lee_un_qr_que_llena_la_imagen_aunque_sea_chico()
+    {
+        // Así llega en el escaneo continuo: recortado al recuadro cuadrado, a la resolución de una webcam.
+        var m = new ZXing.QrCode.QRCodeWriter().encode("https://portal.sidiv.registrocivil.cl/docstatus?RUN=12345678-5&type=CEDULA&serial=123456789&mrz=123456789512345", ZXing.BarcodeFormat.QR_CODE, 0, 0);
+        using var qr = new SKBitmap(m.Width, m.Height);
+        for (var y = 0; y < m.Height; y++) for (var x = 0; x < m.Width; x++) qr.SetPixel(x, y, m[x, y] ? SKColors.Black : SKColors.White);
+        using var foto = new SKBitmap(new SKImageInfo(360, 360, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var lienzo = new SKCanvas(foto))
+        {
+            lienzo.Clear(SKColors.White);
+            using var img = SKImage.FromBitmap(qr);
+            lienzo.DrawImage(img, new SKRect(20, 20, 340, 340), new SKSamplingOptions(SKFilterMode.Linear));
+        }
+        Assert.True(LectorReverso.Leer(foto, rapido: true).Interpretado);
+    }
+}

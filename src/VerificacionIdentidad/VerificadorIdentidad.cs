@@ -155,12 +155,13 @@ public sealed class VerificadorIdentidad : IDisposable
 
     /// <summary>Revisa la foto del reverso apenas se saca: que se lea el QR del Registro Civil y, si la persona ya
     /// escribió su RUN o su número de documento, que coincidan.</summary>
-    public RevisionFoto RevisarReverso(byte[] foto, string? runEsperado = null, string? documentoEsperado = null)
+    /// <param name="rapido">Para el escaneo continuo de la cámara: solo los intentos baratos de lectura.</param>
+    public RevisionFoto RevisarReverso(byte[] foto, string? runEsperado = null, string? documentoEsperado = null, bool rapido = false)
     {
         var problemas = new List<string>();
         using var img = Cargar(foto, "reverso", problemas, ladoMaximo: 2400);
         if (img is null) return new RevisionFoto(false, problemas);
-        var d = LectorReverso.Leer(img);
+        var d = LectorReverso.Leer(img, rapido);
         if (d.Formato is null)
             return new RevisionFoto(false, ["No se pudo leer el código QR. Saque otra foto: más cerca, con el código enfocado y sin reflejos."], Reverso: d);
         CruzarReverso(d, runEsperado, documentoEsperado, problemas);
