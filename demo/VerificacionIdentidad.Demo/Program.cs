@@ -68,4 +68,17 @@ app.MapPost("/verificar-vivo", async (HttpRequest req, VerificadorIdentidad veri
     return Results.Ok(Respuesta(r, cronometro.ElapsedMilliseconds));
 }).DisableAntiforgery();
 
+// Revisión inmediata de una foto del carnet: si no sirve, la página pide otra antes de seguir.
+app.MapPost("/revisar-carnet", async (HttpRequest req, VerificadorIdentidad verificador) =>
+{
+    var form = await req.ReadFormAsync();
+    var foto = await Leer(form, "foto");
+    var lado = Texto(form, "lado");
+    if (foto is null || lado is not ("anverso" or "reverso")) return Results.BadRequest(new { error = "Falta la foto o el lado del carnet." });
+    var cronometro = System.Diagnostics.Stopwatch.StartNew();
+    var r = lado == "anverso" ? verificador.RevisarAnverso(foto) : verificador.RevisarReverso(foto, Texto(form, "run"), Texto(form, "documento"));
+    await RegistroPruebas.AnotarRevision(lado, r, cronometro.ElapsedMilliseconds);
+    return Results.Ok(new { r.Sirve, r.Problemas, milisegundos = cronometro.ElapsedMilliseconds });
+}).DisableAntiforgery();
+
 app.Run();

@@ -61,6 +61,11 @@ public sealed record ResultadoVerificacion(
     public bool PruebaDeVida => Vida?.Superada == true;
 }
 
+/// <summary>Revisión inmediata de una foto del carnet, apenas se saca: si no sirve, se pide otra antes de seguir.</summary>
+/// <param name="Sirve">true si la foto se puede usar.</param>
+/// <param name="Problemas">Qué falló, en palabras para la persona, con lo que debe hacer.</param>
+public sealed record RevisionFoto(bool Sirve, IReadOnlyList<string> Problemas, MedidasCara? Medidas = null, DatosReverso? Reverso = null);
+
 /// <summary>Compara la cara del anverso de la cédula con una selfie y, si se entrega, lee el reverso y lo cruza con el
 /// RUN y el número de documento que escribió la persona. Las imágenes y las huellas faciales solo viven en memoria
 /// durante la llamada. Es seguro usar una misma instancia desde varios hilos.</summary>
@@ -126,6 +131,40 @@ public sealed class VerificadorIdentidad : IDisposable
         {
             foreach (var i in imagenes) i.Dispose();
         }
+    }
+
+    /// <summary>Revisa la foto del anverso apenas se saca: que se vea una cara, de buen tamaño, nítida y sin reflejo.
+    /// Así la persona repite la foto de inmediato y no después de la prueba de vida.</summary>
+    public RevisionFoto RevisarAnverso(byte[] foto)
+    {
+        var problemas = new List<string>();
+        using var img = Cargar(foto, "anverso de la cédula", problemas);
+        if (img is null) return new RevisionFoto(false, problemas);
+        var caras = _detector.Detectar(img);
+        if (caras.Count == 0)
+            return new RevisionFoto(false, ["No se ve la cara del carnet. Saque otra foto: más cerca, enfocada y sin reflejos sobre la foto."]);
+        var cara = caras[0];
+        using var recorte = Alineador.Recortar(img, cara);
+        var m = Calidad.Medir(cara, recorte);
+        if (m.LadoCara < _op.LadoMinimoCaraCedula) problemas.Add("La foto del carnet salió muy lejos. Saque otra con el carnet llenando el recuadro.");
+        if (m.Nitidez < _op.NitidezMinima) problemas.Add("La foto del carnet salió borrosa. Saque otra con el carnet quieto un segundo.");
+        if (m.Brillo < _op.BrilloMinimo) problemas.Add("La foto del carnet salió muy oscura. Saque otra con más luz.");
+        if (m.Brillo > _op.BrilloMaximo) problemas.Add("La foto del carnet tiene reflejo o demasiada luz. Saque otra inclinándolo un poco.");
+        return new RevisionFoto(problemas.Count == 0, problemas, m);
+    }
+
+    /// <summary>Revisa la foto del reverso apenas se saca: que se lea el QR del Registro Civil y, si la persona ya
+    /// escribió su RUN o su número de documento, que coincidan.</summary>
+    public RevisionFoto RevisarReverso(byte[] foto, string? runEsperado = null, string? documentoEsperado = null)
+    {
+        var problemas = new List<string>();
+        using var img = Cargar(foto, "reverso", problemas, ladoMaximo: 2400);
+        if (img is null) return new RevisionFoto(false, problemas);
+        var d = LectorReverso.Leer(img);
+        if (d.Formato is null)
+            return new RevisionFoto(false, ["No se pudo leer el código QR. Saque otra foto: más cerca, con el código enfocado y sin reflejos."], Reverso: d);
+        CruzarReverso(d, runEsperado, documentoEsperado, problemas);
+        return new RevisionFoto(problemas.Count == 0, problemas, Reverso: d);
     }
 
     private ResultadoVerificacion Comparar(byte[] anverso, SKBitmap? imgSelfie, Rostro? self, byte[]? reverso, string? runEsperado, string? documentoEsperado, List<string> problemas, ResultadoVida? vida)

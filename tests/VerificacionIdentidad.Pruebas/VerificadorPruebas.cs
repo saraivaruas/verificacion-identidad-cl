@@ -107,3 +107,44 @@ public class VerificarConVidaPruebas
         Assert.Contains("No hubo ningún momento mirando de frente.", r.Problemas);
     }
 }
+
+public class RevisionFotoPruebas
+{
+    private static byte[] Png(SKBitmap b) { using var i = SKImage.FromBitmap(b); return i.Encode(SKEncodedImageFormat.Png, 100).ToArray(); }
+
+    [Fact]
+    public void Un_anverso_sin_cara_se_rechaza_de_inmediato_pidiendo_otra_foto()
+    {
+        using var v = new VerificadorIdentidad();
+        using var b = new SKBitmap(800, 500); b.Erase(SKColors.LightBlue);
+        var r = v.RevisarAnverso(Png(b));
+        Assert.False(r.Sirve);
+        Assert.Contains("Saque otra foto", r.Problemas.Single());
+    }
+
+    [Fact]
+    public void Un_archivo_danado_se_rechaza_sin_error()
+    {
+        using var v = new VerificadorIdentidad();
+        Assert.False(v.RevisarAnverso("x"u8.ToArray()).Sirve);
+        Assert.False(v.RevisarReverso("x"u8.ToArray()).Sirve);
+    }
+
+    [Fact]
+    public void Un_reverso_sin_qr_se_rechaza_y_uno_con_qr_de_otra_persona_tambien()
+    {
+        using var v = new VerificadorIdentidad();
+        using var blanco = new SKBitmap(900, 560); blanco.Erase(SKColors.White);
+        var sinQr = v.RevisarReverso(Png(blanco));
+        Assert.False(sinQr.Sirve);
+        Assert.Contains("código QR", sinQr.Problemas.Single());
+
+        var m = new ZXing.QrCode.QRCodeWriter().encode("https://portal.sidiv.registrocivil.cl/docstatus?RUN=12345678-5&type=CEDULA&serial=123456789", ZXing.BarcodeFormat.QR_CODE, 300, 300);
+        using var qr = new SKBitmap(m.Width, m.Height);
+        for (var y = 0; y < m.Height; y++) for (var x = 0; x < m.Width; x++) qr.SetPixel(x, y, m[x, y] ? SKColors.Black : SKColors.White);
+        Assert.True(v.RevisarReverso(Png(qr), "12.345.678-5", "123.456.789").Sirve);
+        var otro = v.RevisarReverso(Png(qr), "11.111.111-1");
+        Assert.False(otro.Sirve);
+        Assert.Contains("El RUN del reverso no es el que escribió la persona.", otro.Problemas);
+    }
+}

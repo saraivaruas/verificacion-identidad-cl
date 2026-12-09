@@ -34,6 +34,9 @@
   td, th { border: 1px solid var(--borde); padding: 4px 8px; text-align: left; }
   .oculto { display: none !important; }
   #panelCarnet { margin-top: 16px; }
+  .revision { font-size: .9rem; margin-top: 6px; }
+  .revision.bien { color: var(--ok); } .revision.mal { color: var(--no); } .revision.espera { color: var(--suave); }
+  .revision ul { margin: 4px 0 0; padding-left: 18px; }
   #panelCarnet .camara { max-width: 560px; }
   #videoCarnet { transform: none; }
   .guia { position: absolute; left: 8%; right: 8%; top: 50%; aspect-ratio: 85.6 / 54; transform: translateY(-50%); border: 3px dashed rgba(255,255,255,.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
@@ -51,12 +54,14 @@
         <label for="anverso">Anverso (lado de la foto)</label>
         <input type="file" id="anverso" accept="image/*">
         <button type="button" data-camara="anverso">Sacar foto con la cámara</button>
+        <div id="revisionAnverso" class="revision"></div>
         <img id="vistaAnverso" class="vista oculto" alt="">
       </div>
       <div>
         <label for="reverso">Reverso (lado del código QR), opcional</label>
         <input type="file" id="reverso" accept="image/*">
         <button type="button" data-camara="reverso">Sacar foto con la cámara</button>
+        <div id="revisionReverso" class="revision"></div>
         <img id="vistaReverso" class="vista oculto" alt="">
       </div>
     </div>
@@ -94,14 +99,40 @@ const $ = id => document.getElementById(id);
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const CUADROS_POR_SEGUNDO = 4;
 
-// Foto de cada lado del carnet: viene del archivo elegido o de la cámara (la última que se haya hecho).
+// Foto de cada lado del carnet: viene del archivo elegido o de la cámara (la última que se haya hecho). Apenas llega
+// se revisa en el servidor; si no sirve, se descarta y se pide otra, para no perder tiempo en la prueba de vida.
 const fotos = { anverso: null, reverso: null };
+const validas = { anverso: false, reverso: false };
 const vistas = { anverso: 'vistaAnverso', reverso: 'vistaReverso' };
-function mostrar(lado, blob) {
-  fotos[lado] = blob;
-  const img = $(vistas[lado]);
+const revisiones = { anverso: 'revisionAnverso', reverso: 'revisionReverso' };
+async function mostrar(lado, blob) {
+  fotos[lado] = blob; validas[lado] = false;
+  const img = $(vistas[lado]), caja = $(revisiones[lado]);
   img.classList.toggle('oculto', !blob);
-  if (blob) img.src = URL.createObjectURL(blob);
+  caja.className = 'revision'; caja.textContent = '';
+  if (!blob) return;
+  img.src = URL.createObjectURL(blob);
+  caja.className = 'revision espera'; caja.textContent = 'Revisando la foto…';
+  const datos = new FormData();
+  datos.append('lado', lado); datos.append('foto', blob, lado + '.jpg');
+  datos.append('run', $('run').value); datos.append('documento', $('documento').value);
+  try {
+    const r = await (await fetch('revisar-carnet', { method: 'POST', body: datos })).json();
+    if (fotos[lado] !== blob) return;            // llegó otra foto mientras se revisaba
+    if (r.sirve) {
+      validas[lado] = true;
+      caja.className = 'revision bien';
+      caja.textContent = lado === 'anverso' ? '✔ Se ve bien la cara del carnet.' : '✔ Código QR leído.';
+    } else {
+      fotos[lado] = null;
+      caja.className = 'revision mal';
+      caja.innerHTML = '✘ Esta foto no sirve, saca otra:<ul>' + (r.problemas || [r.error]).map(p => `<li>${texto(p)}</li>`).join('') + '</ul>';
+      $(lado).value = '';
+    }
+  } catch (e) {
+    fotos[lado] = null;
+    caja.className = 'revision mal'; caja.textContent = '✘ No se pudo revisar la foto: ' + e.message;
+  }
 }
 for (const lado of ['anverso', 'reverso'])
   $(lado).addEventListener('change', () => mostrar(lado, $(lado).files[0] || null));
@@ -130,12 +161,24 @@ document.querySelectorAll('[data-camara]').forEach(b => b.onclick = async () => 
   $('panelCarnet').classList.remove('oculto');
 });
 $('cancelarCarnet').onclick = cerrarCamaraCarnet;
+// Recorta lo que está dentro del recuadro guía (más un margen), para que el carnet llene la foto: así la cara y el
+// QR tienen más píxeles. El recuadro mide el 84 % del ancho del video, con la forma de una cédula, centrado.
+function recorteGuia(video) {
+  const W = video.videoWidth, H = video.videoHeight;
+  let w = W * 0.84 * 1.08, h = w * 54 / 85.6;
+  if (h > H) { h = H; w = Math.min(W, h * 85.6 / 54); }
+  const x = (W - w) / 2, y = (H - h) / 2;
+  const c = document.createElement('canvas');
+  c.width = Math.round(w); c.height = Math.round(h);
+  c.getContext('2d').drawImage(video, x, y, w, h, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
+}
 $('capturarCarnet').onclick = async () => {
   const lado = ladoCarnet;
-  const foto = await cuadro($('videoCarnet'), 1920, 0.95);
+  const foto = await recorteGuia($('videoCarnet'));
   $(lado).value = '';
-  mostrar(lado, foto);
   cerrarCamaraCarnet();
+  mostrar(lado, foto);
 };
 
 function datosCedula() {
@@ -158,7 +201,8 @@ function cuadro(video, ancho = 640, calidad = 0.85) {
 }
 
 $('iniciarVida').onclick = async () => {
-  if (!fotos.anverso) { alert('Primero sube o fotografía el anverso de la cédula.'); return; }
+  if (!fotos.anverso || !validas.anverso) { alert('Primero saca o sube una foto del anverso del carnet que se vea bien (debe salir ✔).'); return; }
+  if (fotos.reverso && !validas.reverso) { alert('Espera a que se revise la foto del reverso o saca otra.'); return; }
   cerrarCamaraCarnet();
   const boton = $('iniciarVida'), video = $('video'), instr = $('instruccion');
   boton.disabled = true;

@@ -29,6 +29,23 @@ static class RegistroPruebas
             vida,
             milisegundos,
         }, Json);
+        await Escribir(linea);
+    }
+
+    /// <summary>Anota la revisión inmediata de una foto del carnet (sin la foto ni los datos del QR).</summary>
+    public static Task AnotarRevision(string lado, RevisionFoto r, long milisegundos) => Escribir(JsonSerializer.Serialize(new
+    {
+        fechaUtc = DateTime.UtcNow,
+        revision = lado,
+        r.Sirve,
+        r.Problemas,
+        r.Medidas,
+        reverso = r.Reverso is null ? null : new { r.Reverso.Formato, r.Reverso.Interpretado, r.Reverso.TipoDocumento },
+        milisegundos,
+    }, Json));
+
+    private static async Task Escribir(string linea)
+    {
         await Candado.WaitAsync();
         try
         {
