@@ -5,6 +5,13 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Revisión inmediata de las fotos del carnet** (`cf3a52b`): `RevisarAnverso` comprueba apenas se saca la foto que se
+  vea una cara de buen tamaño, nítida, sin oscuridad ni reflejo; `RevisarReverso`, que se lea el QR del Registro Civil
+  y que coincida con el RUN y el número de documento si ya se escribieron. La página llama a `POST /revisar-carnet`
+  al sacar o subir cada foto: si sirve muestra ✔; si no, la descarta, dice qué falló y qué hacer, y pide otra. La
+  prueba de vida no se puede iniciar sin un anverso con ✔ (ni con un reverso aún sin revisar). La foto con la cámara
+  se recorta al recuadro guía (con un margen), para que el carnet llene la imagen. El registro de pruebas anota cada
+  revisión (sin la foto ni los datos del QR). 71 pruebas; probado en el navegador que una foto sin cara se descarta.
 - **Lectura del QR más robusta** (`9753b19`): en la segunda prueba real el reverso fotografiado con la cámara del
   computador no se leyó. `LectorReverso.Leer` ahora prueba, en orden y hasta que uno funcione: la imagen completa con
   dos formas de pasar a blanco y negro, achicada a la mitad, agrandada 1,6 veces, cada cuadrante agrandado al doble y
