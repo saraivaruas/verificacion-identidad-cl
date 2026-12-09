@@ -5,6 +5,13 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Primera prueba con una persona real** (8-dic, 3 intentos, registro local): un intento superó la prueba de vida y dio
+  «es la misma persona» con similitud 0,786 (umbral 0,363), cédula con QR leído y coincidente, unos 2 segundos por
+  verificación. La orientación izquierda/derecha resultó correcta. Ajustes (`da430e4`): (1) entre dos giros a lados
+  distintos ya no se exige ver el frente sostenido (en un intento la persona cruzó el frente en un solo cuadro y se
+  rechazó); entre dos giros al mismo lado sigue exigiéndose. (2) La comparación de caras giradas solo usa giros
+  moderados (frontalidad a no más de 1,0 de 0,5) con mínimo 0,25: de perfil completo la similitud bajó a 0,22 siendo
+  la misma persona. Un intento cuyo primer giro fue al lado contrario se sigue rechazando. 60 pruebas.
 - **Prueba de vida en la página de prueba** (`2a86923`): «Iniciar prueba de vida» enciende la cámara (vista en espejo),
   pide al servidor un desafío (`POST /desafio`), muestra en pantalla «mira de frente», «gira hacia tu izquierda o
   derecha» y «vuelve al frente» según el desafío, toma 4 cuadros por segundo durante unos 12 segundos y los manda a
