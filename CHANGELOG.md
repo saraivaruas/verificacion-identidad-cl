@@ -5,6 +5,11 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Lectura del QR más robusta** (`9753b19`): en la segunda prueba real el reverso fotografiado con la cámara del
+  computador no se leyó. `LectorReverso.Leer` ahora prueba, en orden y hasta que uno funcione: la imagen completa con
+  dos formas de pasar a blanco y negro, achicada a la mitad, agrandada 1,6 veces, cada cuadrante agrandado al doble y
+  el centro agrandado. Nueva prueba con un QR chico y algo borroso en una esquina de una foto de 1920×1080. 68 pruebas;
+  falta confirmarlo con la foto real del reverso.
 - **Segunda prueba real y ajuste de la prueba de vida** (`660969d`): de dos intentos, uno superó la prueba de vida (selfie
   vs. toma 0,885; cara vs. cédula 0,666) y quedó «no concluyente» solo porque no se leyó el QR; el otro se rechazó sin
   motivo: el frente de la persona era 0,42 y no 0,50, y un cuadro movido cortaba el regreso al frente, con lo que dos
