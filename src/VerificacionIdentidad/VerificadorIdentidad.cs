@@ -28,6 +28,10 @@ public sealed record OpcionesVerificacion
     /// misma sesión de cámara. En la primera prueba real las caras de frente de una misma toma dieron 0,82 a 0,92.</summary>
     public float SimilitudMinimaSelfieVida { get; init; } = 0.55f;
 
+    /// <summary>Exigir el RUT de la persona y el reverso del carnet, y que el RUT sea válido (<see cref="Rutificador"/>) y
+    /// el mismo que trae el QR del reverso.</summary>
+    public bool ExigirRutYReverso { get; init; } = true;
+
     /// <summary>Exigir que la foto del anverso sea un carnet: que se encuentre la tarjeta y que la cara esté donde va la
     /// foto. Sin esto se aceptaba cualquier foto con una cara, incluso la de la persona frente a la webcam (8-dic-2026).</summary>
     public bool ExigirCarnet { get; init; } = true;
@@ -182,7 +186,8 @@ public sealed class VerificadorIdentidad : IDisposable
         var d = LectorReverso.Leer(img, rapido, _qr);
         if (d.Formato is null)
             return new RevisionFoto(false, ["No se pudo leer el código QR. Saque otra foto: más cerca, con el código enfocado y sin reflejos."], Reverso: d);
-        CruzarReverso(d, runEsperado, documentoEsperado, problemas);
+        if (runEsperado is not null && Rutificador.Revisar(runEsperado) is { Valido: false } rut) problemas.Add(rut.Problema!);
+        else CruzarReverso(d, runEsperado, documentoEsperado, problemas);
         return new RevisionFoto(problemas.Count == 0, problemas, Reverso: d);
     }
 
@@ -191,6 +196,11 @@ public sealed class VerificadorIdentidad : IDisposable
 
         DatosReverso? datosReverso = null;
         bool? reversoCoincide = null;
+        if (_op.ExigirRutYReverso)
+        {
+            if (Rutificador.Revisar(runEsperado) is { Valido: false } rut) problemas.Add(rut.Problema!);
+            if (reverso is null) { problemas.Add("Falta la foto del reverso del carnet: con su código QR se comprueba que el RUT es el de la cédula."); reversoCoincide = false; }
+        }
         if (reverso is not null)
         {
             using var imgReverso = Cargar(reverso, "reverso", problemas, ladoMaximo: 2400);
@@ -268,7 +278,7 @@ public sealed class VerificadorIdentidad : IDisposable
         if (!d.Interpretado) { problemas.Add("El código del reverso no tiene la forma conocida del Registro Civil."); return false; }
         var ok = true;
         if (runEsperado is not null && Rut.Leer(runEsperado) is var esperado && esperado != d.Run)
-        { problemas.Add("El RUN del reverso no es el que escribió la persona."); ok = false; }
+        { problemas.Add("El RUT escrito no es el del carnet: revise el RUT o use su propia cédula."); ok = false; }
         if (documentoEsperado is not null && LectorReverso.NormalizarDocumento(documentoEsperado) != d.NumeroDocumento)
         { problemas.Add("El número de documento del reverso no es el que escribió la persona."); ok = false; }
         return ok;

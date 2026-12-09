@@ -58,7 +58,7 @@ public class VerificadorPruebas
     {
         var problemas = new List<string>();
         Assert.False(VerificadorIdentidad.CruzarReverso(Leido, "11.111.111-1", "987654321", problemas));
-        Assert.Contains("El RUN del reverso no es el que escribió la persona.", problemas);
+        Assert.Contains("El RUT escrito no es el del carnet: revise el RUT o use su propia cédula.", problemas);
         Assert.Contains("El número de documento del reverso no es el que escribió la persona.", problemas);
     }
 }
@@ -139,12 +139,28 @@ public class RevisionFotoPruebas
         Assert.False(sinQr.Sirve);
         Assert.Contains("código QR", sinQr.Problemas.Single());
 
-        var m = new ZXing.QrCode.QRCodeWriter().encode("https://portal.sidiv.registrocivil.cl/docstatus?RUN=12345678-5&type=CEDULA&serial=123456789", ZXing.BarcodeFormat.QR_CODE, 300, 300);
+        var m = new ZXing.QrCode.QRCodeWriter().encode("https://portal.sidiv.registrocivil.cl/docstatus?RUN=16543210-K&type=CEDULA&serial=123456789", ZXing.BarcodeFormat.QR_CODE, 300, 300);
         using var qr = new SKBitmap(m.Width, m.Height);
         for (var y = 0; y < m.Height; y++) for (var x = 0; x < m.Width; x++) qr.SetPixel(x, y, m[x, y] ? SKColors.Black : SKColors.White);
-        Assert.True(v.RevisarReverso(Png(qr), "12.345.678-5", "123.456.789").Sirve);
-        var otro = v.RevisarReverso(Png(qr), "11.111.111-1");
+        Assert.True(v.RevisarReverso(Png(qr), "16.543.210-K", "123.456.789").Sirve);
+        var otro = v.RevisarReverso(Png(qr), "7.003.457-3");
         Assert.False(otro.Sirve);
-        Assert.Contains("El RUN del reverso no es el que escribió la persona.", otro.Problemas);
+        Assert.Contains("El RUT escrito no es el del carnet: revise el RUT o use su propia cédula.", otro.Problemas);
+        var falso = v.RevisarReverso(Png(qr), "16.543.210-4");
+        Assert.False(falso.Sirve);
+        Assert.Contains("dígito verificador", falso.Problemas.Single());
+    }
+
+    [Fact]
+    public void Sin_rut_valido_ni_reverso_la_verificacion_no_se_da_por_buena()
+    {
+        using var v = new VerificadorIdentidad();
+        var desafio = new VerificacionIdentidad.Vida.Desafio("x", [VerificacionIdentidad.Vida.Giro.Izquierda], DateTime.UtcNow.AddMinutes(1));
+        var gris = Png(new SKBitmap(400, 300));
+        var r = v.VerificarConVida(gris, desafio, [gris], gris, reverso: null, runEsperado: "11.111.111-1");
+        Assert.Equal(Veredicto.NoConcluyente, r.Veredicto);
+        Assert.Contains("Ese es un RUT de ejemplo: escriba el suyo.", r.Problemas);
+        Assert.Contains(r.Problemas, p => p.StartsWith("Falta la foto del reverso"));
+        Assert.False(r.ReversoCoincide);
     }
 }

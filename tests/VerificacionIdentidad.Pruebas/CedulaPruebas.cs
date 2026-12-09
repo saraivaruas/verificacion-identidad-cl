@@ -256,3 +256,54 @@ public class DetectorCarnetPruebas
         Assert.True(DetectorCarnet.CaraEnSuLugar(u, CaraEn(200, 290, 180)));
     }
 }
+
+public class RutificadorPruebas
+{
+    [Theory]
+    [InlineData("16.543.210-K")]
+    [InlineData("16543210-k")]
+    [InlineData("16543210K")]
+    [InlineData(" 7.003.457-3 ")]
+    public void Un_rut_bien_escrito_y_con_su_digito_es_valido(string texto)
+    {
+        var r = Rutificador.Revisar(texto);
+        Assert.True(r.Valido, r.Problema);
+        Assert.NotNull(r.Rut);
+    }
+
+    [Theory]
+    [InlineData(null, "Escriba su RUT.")]
+    [InlineData("   ", "Escriba su RUT.")]
+    [InlineData("16.543.210-4", "dígito verificador")]
+    [InlineData("16543210/K", "solo puede tener")]
+    [InlineData("1-9", "no tiene forma")]
+    [InlineData("1234567890-1", "no tiene forma")]
+    [InlineData("12.345.678-5", "de ejemplo")]
+    [InlineData("11.111.111-1", "de ejemplo")]
+    [InlineData("1K2.345-6", "no tiene forma")]
+    public void Un_rut_invalido_o_de_ejemplo_se_rechaza_diciendo_por_que(string? texto, string motivo)
+    {
+        var r = Rutificador.Revisar(texto);
+        Assert.False(r.Valido);
+        Assert.Contains(motivo, r.Problema);
+    }
+
+    [Fact]
+    public void Todo_rut_que_acepta_tiene_digito_correcto()
+    {
+        for (var cuerpo = 1_000_000; cuerpo < 1_000_400; cuerpo++)
+        {
+            var bueno = Rut.DigitoVerificador(cuerpo);
+            Assert.True(Rutificador.Revisar($"{cuerpo}-{bueno}").Valido || Rutificador.EsDeEjemplo(cuerpo));
+            foreach (var malo in "0123456789K".Where(c => c != bueno))
+                Assert.False(Rutificador.Revisar($"{cuerpo}-{malo}").Valido);
+        }
+    }
+
+    [Fact]
+    public void Se_muestra_con_puntos()
+    {
+        Assert.Equal("16.543.210-K", Rutificador.ConPuntos(Rutificador.Revisar("16543210k").Rut!.Value));
+        Assert.Equal("7.003.457-3", Rutificador.ConPuntos(Rutificador.Revisar("7003457-3").Rut!.Value));
+    }
+}
