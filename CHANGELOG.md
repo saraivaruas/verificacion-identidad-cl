@@ -5,6 +5,14 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Segunda prueba real y ajuste de la prueba de vida** (`660969d`): de dos intentos, uno superó la prueba de vida (selfie
+  vs. toma 0,885; cara vs. cédula 0,666) y quedó «no concluyente» solo porque no se leyó el QR; el otro se rechazó sin
+  motivo: el frente de la persona era 0,42 y no 0,50, y un cuadro movido cortaba el regreso al frente, con lo que dos
+  giros al mismo lado se contaron como uno. Cambios: los giros se miden desde el frente propio (mediana de los 6
+  primeros cuadros, entre 0,35 y 0,65); los cuadros intermedios se descartan antes de contar cuántos dura cada
+  posición; tolerancia del frente 0,12 (antes 0,09); similitud mínima entre caras de frente 0,40 (antes 0,55; un
+  cuadro tomado en movimiento dio 0,47). Las cuatro tomas reales quedaron como pruebas: las tres buenas pasan y la del
+  primer giro al lado contrario se sigue rechazando. 67 pruebas.
 - **Foto del carnet con la cámara** (`ae7a87a`): junto a cada lado del carnet hay un botón «Sacar foto con la cámara»
   para quien no tiene la foto guardada. Abre la cámara trasera del teléfono (o la del computador), sin espejo, a la
   mayor resolución disponible y con un recuadro del tamaño de una cédula como guía; la foto queda como si se hubiera
