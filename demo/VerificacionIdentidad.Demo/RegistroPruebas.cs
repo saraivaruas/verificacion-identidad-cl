@@ -22,7 +22,8 @@ static class RegistroPruebas
             r.Problemas,
             r.MedidasSelfie,
             r.MedidasCedula,
-            reverso = r.Reverso is null ? null : new { r.Reverso.Formato, r.Reverso.Interpretado, r.Reverso.TipoDocumento },
+            carnet = r.Carnet is null ? null : new { r.Carnet.PorBordes },
+        reverso = r.Reverso is null ? null : new { r.Reverso.Formato, r.Reverso.Interpretado, r.Reverso.TipoDocumento },
             r.ReversoCoincide,
             r.PruebaDeVida,
             r.SimilitudSelfieVida,
@@ -41,6 +42,7 @@ static class RegistroPruebas
         r.Problemas,
         r.Medidas,
         camara,
+        carnet = r.Carnet is null ? null : new { r.Carnet.PorBordes },
         reverso = r.Reverso is null ? null : new { r.Reverso.Formato, r.Reverso.Interpretado, r.Reverso.TipoDocumento },
         milisegundos,
     }, Json));

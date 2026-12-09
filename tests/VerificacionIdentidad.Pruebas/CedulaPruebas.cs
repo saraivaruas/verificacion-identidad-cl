@@ -1,5 +1,6 @@
 using SkiaSharp;
 using VerificacionIdentidad.Cedula;
+using VerificacionIdentidad.Rostros;
 using ZXing;
 
 namespace VerificacionIdentidad.Pruebas;
@@ -184,5 +185,74 @@ public class LectorQrWeChatPruebas
         Assert.Null(LectorQrWeChat.SiHayModelos(Path.GetTempPath()));
         using var v = new VerificadorIdentidad();
         Assert.True(v.LectorQrFuerte);
+    }
+}
+
+public class DetectorCarnetPruebas
+{
+    /// <summary>Foto de 1280×960 con una tarjeta clara de <paramref name="ancho"/> px (proporción de cédula) sobre una mesa
+    /// oscura, girada <paramref name="grados"/>.</summary>
+    private static SKBitmap Mesa(float ancho, float grados = 0)
+    {
+        var b = new SKBitmap(new SKImageInfo(1280, 960, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var c = new SKCanvas(b);
+        c.Clear(new SKColor(70, 55, 40));
+        c.Translate(640, 480); c.RotateDegrees(grados);
+        var alto = ancho / (float)DetectorCarnet.Proporcion;
+        using var tarjeta = new SKPaint { Color = new SKColor(215, 225, 235), IsAntialias = true };
+        c.DrawRoundRect(new SKRect(-ancho / 2, -alto / 2, ancho / 2, alto / 2), 18, 18, tarjeta);
+        using var foto = new SKPaint { Color = new SKColor(150, 140, 130) };
+        c.DrawRect(new SKRect(-ancho / 2 + ancho * 0.05f, -alto / 2 + alto * 0.2f, -ancho / 2 + ancho * 0.32f, alto / 2 - alto * 0.12f), foto);
+        return b;
+    }
+
+    private static Rostro CaraEn(float x, float y, float lado) => new(new SKRect(x - lado / 2, y - lado / 2, x + lado / 2, y + lado / 2), 0.9f, new SKPoint[5]);
+
+    [Fact]
+    public void Encuentra_la_tarjeta_sobre_la_mesa_aunque_este_girada()
+    {
+        foreach (var grados in new[] { 0f, 12f, -25f, 90f })
+        {
+            using var foto = Mesa(800, grados);
+            var u = DetectorCarnet.Buscar(foto);
+            Assert.NotNull(u);
+            Assert.True(u.PorBordes, $"girada {grados}°");
+        }
+    }
+
+    [Fact]
+    public void La_cara_a_la_izquierda_y_del_tamano_de_la_foto_del_carnet_esta_en_su_lugar()
+    {
+        using var foto = Mesa(800);
+        var u = DetectorCarnet.Buscar(foto)!;
+        // Tarjeta de 800×505 centrada: va de x 240 a 1040 y de y 228 a 732. La foto ocupa x 280–496.
+        Assert.True(DetectorCarnet.CaraEnSuLugar(u, CaraEn(390, 470, 170)));
+        Assert.False(DetectorCarnet.CaraEnSuLugar(u, CaraEn(800, 470, 170)));     // a la derecha: no es el anverso
+        Assert.False(DetectorCarnet.CaraEnSuLugar(u, CaraEn(390, 470, 450)));     // más grande que la foto del carnet
+        Assert.False(DetectorCarnet.CaraEnSuLugar(u, CaraEn(120, 470, 170)));     // fuera de la tarjeta
+    }
+
+    [Fact]
+    public void Una_cara_frente_a_la_webcam_sin_tarjeta_no_es_un_carnet()
+    {
+        // Escena de webcam 16:9 sin ninguna tarjeta: no hay borde rectangular y la imagen no tiene proporción de carnet.
+        using var b = new SKBitmap(new SKImageInfo(1280, 720, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var c = new SKCanvas(b))
+        {
+            c.Clear(new SKColor(120, 110, 100));
+            using var p = new SKPaint { Color = new SKColor(200, 160, 130), IsAntialias = true };
+            c.DrawOval(new SKRect(500, 150, 780, 520), p);
+        }
+        Assert.Null(DetectorCarnet.Buscar(b));
+    }
+
+    [Fact]
+    public void Una_foto_ya_recortada_al_carnet_se_toma_entera()
+    {
+        using var b = new SKBitmap(856, 540); b.Erase(new SKColor(215, 225, 235));
+        var u = DetectorCarnet.Buscar(b);
+        Assert.NotNull(u);
+        Assert.False(u.PorBordes);
+        Assert.True(DetectorCarnet.CaraEnSuLugar(u, CaraEn(200, 290, 180)));
     }
 }

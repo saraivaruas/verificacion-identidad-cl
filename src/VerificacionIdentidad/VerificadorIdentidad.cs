@@ -28,6 +28,10 @@ public sealed record OpcionesVerificacion
     /// misma sesión de cámara. En la primera prueba real las caras de frente de una misma toma dieron 0,82 a 0,92.</summary>
     public float SimilitudMinimaSelfieVida { get; init; } = 0.55f;
 
+    /// <summary>Exigir que la foto del anverso sea un carnet: que se encuentre la tarjeta y que la cara esté donde va la
+    /// foto. Sin esto se aceptaba cualquier foto con una cara, incluso la de la persona frente a la webcam (8-dic-2026).</summary>
+    public bool ExigirCarnet { get; init; } = true;
+
     /// <summary>Devolver los recortes alineados en PNG (solo para la página de prueba: son imágenes biométricas).</summary>
     public bool IncluirRecortes { get; init; }
 }
@@ -64,7 +68,7 @@ public sealed record ResultadoVerificacion(
 /// <summary>Revisión inmediata de una foto del carnet, apenas se saca: si no sirve, se pide otra antes de seguir.</summary>
 /// <param name="Sirve">true si la foto se puede usar.</param>
 /// <param name="Problemas">Qué falló, en palabras para la persona, con lo que debe hacer.</param>
-public sealed record RevisionFoto(bool Sirve, IReadOnlyList<string> Problemas, MedidasCara? Medidas = null, DatosReverso? Reverso = null);
+public sealed record RevisionFoto(bool Sirve, IReadOnlyList<string> Problemas, MedidasCara? Medidas = null, DatosReverso? Reverso = null, UbicacionCarnet? Carnet = null);
 
 /// <summary>Compara la cara del anverso de la cédula con una selfie y, si se entrega, lee el reverso y lo cruza con el
 /// RUN y el número de documento que escribió la persona. Las imágenes y las huellas faciales solo viven en memoria
@@ -149,13 +153,22 @@ public sealed class VerificadorIdentidad : IDisposable
         if (caras.Count == 0)
             return new RevisionFoto(false, ["No se ve la cara del carnet. Saque otra foto: más cerca, enfocada y sin reflejos sobre la foto."]);
         var cara = caras[0];
+        UbicacionCarnet? carnet = null;
+        if (_op.ExigirCarnet)
+        {
+            carnet = DetectorCarnet.Buscar(img);
+            if (carnet is null)
+                return new RevisionFoto(false, ["No se ve el carnet completo. Saque otra foto con el carnet entero sobre una mesa de otro color, sin cortarle los bordes."]);
+            if (!DetectorCarnet.CaraEnSuLugar(carnet, cara))
+                return new RevisionFoto(false, ["La cara no está donde va en un carnet. Saque una foto solo del anverso del carnet, entero y derecho."], Carnet: carnet);
+        }
         using var recorte = Alineador.Recortar(img, cara);
         var m = Calidad.Medir(cara, recorte);
         if (m.LadoCara < _op.LadoMinimoCaraCedula) problemas.Add("La foto del carnet salió muy lejos. Saque otra con el carnet llenando el recuadro.");
         if (m.Nitidez < _op.NitidezMinima) problemas.Add("La foto del carnet salió borrosa. Saque otra con el carnet quieto un segundo.");
         if (m.Brillo < _op.BrilloMinimo) problemas.Add("La foto del carnet salió muy oscura. Saque otra con más luz.");
         if (m.Brillo > _op.BrilloMaximo) problemas.Add("La foto del carnet tiene reflejo o demasiada luz. Saque otra inclinándolo un poco.");
-        return new RevisionFoto(problemas.Count == 0, problemas, m);
+        return new RevisionFoto(problemas.Count == 0, problemas, m, Carnet: carnet);
     }
 
     /// <summary>Revisa la foto del reverso apenas se saca: que se lea el QR del Registro Civil y, si la persona ya
