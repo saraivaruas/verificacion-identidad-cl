@@ -17,7 +17,9 @@ selfie y lee el código del reverso para cruzar RUN y número de documento.
    antisuplantación) o certificada (iBeta) queda para después.
 8. **Medir con personas reales** (aciertos y falsos aceptados) y fijar el umbral: EN CURSO; primera persona el 8-dic (similitud 0,786 con su cédula). Falta probar con otras personas para medir los falsos aceptados.
 8b. **Comprobar que el anverso es un carnet** y no otra foto con una cara: hecho con tarjetas sintéticas (8-dic-2026);
-   falta calibrarlo con fotos reales de cédulas sobre distintas mesas. La captura con la
+   falta calibrarlo con fotos reales de cédulas sobre distintas mesas. El escaneo automático con la cámara volvió con
+   el detector de carnet y el lector de QR de WeChat; falta probarlo con la webcam y un carnet reales, y desde el
+   teléfono (necesita https y abrir la página en la red local). La captura con la
    webcam se probó y se quitó; si se retoma, que sea con la cámara del teléfono (https) o un lector de QR más fuerte.
 9. **Integrar al DataHub:** solo si la etapa 8 da buenos resultados y la Municipalidad aprueba el tratamiento de datos
    biométricos (dato sensible, Ley 21.719: consentimiento expreso, plazo de conservación, DH-05 y Política).
