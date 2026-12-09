@@ -5,6 +5,8 @@ Se prueba aparte, con una página de prueba propia, antes de usarse en un sistem
 
 ## 2026-12-08
 
+- **Municipalidad de Providencia** (`581234c`): con su autorización, el README y el plan nombran a Invest HUB como la
+  plataforma de apoyo a emprendedores de la Municipalidad de Providencia, de la que el autor es el desarrollador.
 - **Colaboración con Invest HUB** (`8b4e55b`): el README suma la sección «Origen» y el plan nombra a Invest HUB (plataforma
   municipal de apoyo a emprendedores, del mismo autor) como el proyecto con el que nació la librería y donde está en
   evaluación. No se dice que esté integrada, porque aún no lo está.
