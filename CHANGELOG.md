@@ -5,6 +5,13 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Licencia** (`c4ada1f`): el proyecto se publica como repositorio propio de Jorge bajo **PolyForm Noncommercial 1.0.0**
+  (texto oficial en `LICENSE.md`): uso, cambios y distribución gratis solo para fines no comerciales (incluye
+  organismos públicos como municipalidades), y toda copia debe llevar la línea `Required Notice` de `NOTICE` con el
+  nombre del autor. Se eligió en vez de «MIT con cláusula no comercial» porque la MIT permite el uso comercial y
+  agregarle una restricción la contradice. `TERCEROS.md` lista las licencias de las bibliotecas y modelos (MIT y
+  Apache 2.0; el runtime completo de OpenCV trae además FFmpeg LGPL, que no se usa: la versión slim no sirve porque no
+  trae el lector de WeChat). README con la sección de licencia y el proyecto con autor y licencia en sus datos.
 - **Rutificador en la página** (`9caf0d1`): el campo «Tu RUT» es obligatorio y se revisa en el servidor mientras se
   escribe (`POST /revisar-rut`, la misma regla de la librería): ✔ y se reescribe con puntos, o ✘ con el motivo. El
   reverso pasa a ser obligatorio; al cambiar el RUT se vuelve a revisar la última foto del reverso y se avisa si su
