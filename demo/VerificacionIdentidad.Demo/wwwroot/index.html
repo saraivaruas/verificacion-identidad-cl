@@ -62,18 +62,13 @@
 
   <fieldset>
     <legend>2. Prueba de vida y selfie</legend>
-    <p class="estado" style="margin-top:0">La cámara te pedirá girar la cabeza en un orden al azar. Gira solo la cabeza, despacio, y vuelve al frente cuando lo indique. Dura unos 12 segundos y al final se verifica sola.</p>
+    <p class="estado" style="margin-top:0">La cámara te pedirá girar la cabeza en un orden al azar. Gira solo la cabeza, despacio, y vuelve al frente cuando lo indique. Al final quédate quieto mirando de frente para la selfie. Dura unos 15 segundos y se verifica sola.</p>
     <div class="camara">
       <video id="video" autoplay playsinline muted class="oculto"></video>
       <div id="instruccion" class="instruccion"></div>
     </div>
     <button type="button" class="principal" id="iniciarVida">Iniciar prueba de vida</button>
     <div id="estadoVida" class="estado"></div>
-    <details style="margin-top:12px">
-      <summary>Sin prueba de vida: subir una selfie</summary>
-      <input type="file" id="selfieArchivo" accept="image/*" capture="user">
-      <button type="submit" id="verificar">Verificar con esta foto</button>
-    </details>
   </fieldset>
 </form>
 
@@ -103,13 +98,14 @@ function datosCedula() {
   return datos;
 }
 
-// Cuadro de la cámara tal como llega (sin el efecto espejo de la vista previa), achicado a 640 de ancho.
-function cuadro(video) {
+// Cuadro de la cámara tal como llega (sin el efecto espejo de la vista previa), achicado a 640 de ancho
+// (o al tamaño completo para la selfie).
+function cuadro(video, ancho = 640, calidad = 0.85) {
   const c = document.createElement('canvas');
-  const escala = Math.min(1, 640 / video.videoWidth);
+  const escala = Math.min(1, ancho / video.videoWidth);
   c.width = Math.round(video.videoWidth * escala); c.height = Math.round(video.videoHeight * escala);
   c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+  return new Promise(r => c.toBlob(r, 'image/jpeg', calidad));
 }
 
 $('iniciarVida').onclick = async () => {
@@ -144,11 +140,15 @@ $('iniciarVida').onclick = async () => {
         await espera(1000 / CUADROS_POR_SEGUNDO);
       }
     }
+    // Selfie: foto quieta y nítida, de la misma sesión de cámara, a resolución completa.
+    for (const n of ['3', '2', '1']) { instr.innerHTML = `Selfie: quédate quieto mirando de frente<span class="flecha">${n}</span>`; await espera(700); }
+    const selfie = await cuadro(video, 1600, 0.92);
     instr.textContent = 'Listo, verificando…';
-    $('estadoVida').textContent = `${cuadros.length} cuadros tomados.`;
+    $('estadoVida').textContent = `${cuadros.length} cuadros y la selfie tomados.`;
 
     const datos = datosCedula();
     datos.append('desafio', desafio.id);
+    datos.append('selfie', selfie, 'selfie.jpg');
     cuadros.forEach((b, i) => datos.append('cuadros', b, `cuadro${i}.jpg`));
     await enviar('verificar-vivo', datos);
   } finally {
@@ -158,14 +158,7 @@ $('iniciarVida').onclick = async () => {
   }
 };
 
-$('formulario').onsubmit = async ev => {
-  ev.preventDefault();
-  const selfie = $('selfieArchivo').files[0];
-  if (!selfie) { alert('Falta la selfie.'); return; }
-  const datos = datosCedula();
-  datos.append('selfie', selfie, 'selfie.jpg');
-  await enviar('verificar', datos);
-};
+$('formulario').onsubmit = ev => ev.preventDefault();
 
 const texto = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nombres = { Coincide: 'Es la misma persona', NoCoincide: 'No es la misma persona', NoConcluyente: 'No concluyente' };
@@ -185,6 +178,7 @@ async function enviar(ruta, datos) {
       <div class="veredicto ${texto(r.veredicto)}">${texto(nombres[r.veredicto] || r.veredicto)}</div>
       <p>Similitud: <b>${fmt(r.similitud)}</b> (umbral ${fmt(r.umbral)}) · ${r.milisegundos} ms · prueba de vida: <b>${v ? (v.superada ? 'superada' : 'no superada') : 'no se hizo'}</b></p>
       ${r.problemas.length ? '<ul>' + r.problemas.map(p => `<li>${texto(p)}</li>`).join('') + '</ul>' : ''}
+      ${r.similitudSelfieVida != null ? `<p>Selfie vs. prueba de vida: ${fmt(r.similitudSelfieVida)} (mínimo 0.55)</p>` : ''}
       ${v ? `<p>Pedido: ${texto(v.esperado.join(' → '))}<br>Visto: ${texto(v.visto.join(' → ') || 'nada')}<br>Cuadros con una cara: ${v.cuadrosConUnaCara} de ${v.cuadros}</p>` : ''}
       ${r.recorteCedula ? `<div class="recortes"><figure><img src="${r.recorteCedula}" alt=""><figcaption>Cédula alineada</figcaption></figure><figure><img src="${r.recorteSelfie}" alt=""><figcaption>Selfie alineada</figcaption></figure></div>` : ''}
       <table>

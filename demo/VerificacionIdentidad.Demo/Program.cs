@@ -37,26 +37,14 @@ static object Respuesta(ResultadoVerificacion r, long ms) => new
     reversoCoincide = r.ReversoCoincide,
     pruebaDeVida = r.PruebaDeVida,
     vida = r.Vida,
+    similitudSelfieVida = r.SimilitudSelfieVida,
     milisegundos = ms,
     recorteSelfie = r.RecorteSelfie is null ? null : "data:image/png;base64," + Convert.ToBase64String(r.RecorteSelfie),
     recorteCedula = r.RecorteCedula is null ? null : "data:image/png;base64," + Convert.ToBase64String(r.RecorteCedula),
 };
 
-// Selfie suelta, sin prueba de vida.
-app.MapPost("/verificar", async (HttpRequest req, VerificadorIdentidad verificador) =>
-{
-    var form = await req.ReadFormAsync();
-    var anverso = await Leer(form, "anverso");
-    var selfie = await Leer(form, "selfie");
-    if (anverso is null || selfie is null) return Results.BadRequest(new { error = "Falta la foto del anverso de la cédula o la selfie." });
-
-    var cronometro = System.Diagnostics.Stopwatch.StartNew();
-    var r = verificador.Verificar(anverso, selfie, await Leer(form, "reverso"), Texto(form, "run"), Texto(form, "documento"));
-    await RegistroPruebas.Anotar(r, cronometro.ElapsedMilliseconds);
-    return Results.Ok(Respuesta(r, cronometro.ElapsedMilliseconds));
-}).DisableAntiforgery();
-
-// Prueba de vida: primero se pide un desafío (la secuencia de giros) y después se mandan los cuadros de la cámara.
+// Se exigen prueba de vida y selfie: primero se pide un desafío (la secuencia de giros) y después se mandan los cuadros
+// de la cámara junto con la selfie quieta que se saca al final. No hay ruta para verificar con una selfie subida.
 app.MapPost("/desafio", (Desafios desafios) =>
 {
     var d = desafios.Crear();
@@ -67,14 +55,15 @@ app.MapPost("/verificar-vivo", async (HttpRequest req, VerificadorIdentidad veri
 {
     var form = await req.ReadFormAsync();
     var anverso = await Leer(form, "anverso");
-    if (anverso is null) return Results.BadRequest(new { error = "Falta la foto del anverso de la cédula." });
+    var selfie = await Leer(form, "selfie");
+    if (anverso is null || selfie is null) return Results.BadRequest(new { error = "Falta la foto del anverso de la cédula o la selfie." });
     var desafio = desafios.Tomar(Texto(form, "desafio"));
     if (desafio is null) return Results.BadRequest(new { error = "El desafío no existe, ya se usó o venció: repita la prueba de vida." });
     var cuadros = new List<byte[]>();
     foreach (var f in form.Files.GetFiles("cuadros")) cuadros.Add(await Bytes(f));
 
     var cronometro = System.Diagnostics.Stopwatch.StartNew();
-    var r = verificador.VerificarConVida(anverso, desafio, cuadros, await Leer(form, "reverso"), Texto(form, "run"), Texto(form, "documento"));
+    var r = verificador.VerificarConVida(anverso, desafio, cuadros, selfie, await Leer(form, "reverso"), Texto(form, "run"), Texto(form, "documento"));
     await RegistroPruebas.Anotar(r, cronometro.ElapsedMilliseconds, r.Vida);
     return Results.Ok(Respuesta(r, cronometro.ElapsedMilliseconds));
 }).DisableAntiforgery();

@@ -83,3 +83,27 @@ public class CalidadPruebas
         Assert.True(Calidad.Frontalidad(lado) < 0.25);
     }
 }
+
+public class VerificarConVidaPruebas
+{
+    private static byte[] Gris(int w, int h)
+    {
+        using var b = new SKBitmap(w, h);
+        b.Erase(SKColors.Gray);
+        using var img = SKImage.FromBitmap(b);
+        return img.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+    }
+
+    [Fact]
+    public void Exige_la_selfie_ademas_de_la_prueba_de_vida()
+    {
+        using var v = new VerificadorIdentidad();
+        var desafio = new VerificacionIdentidad.Vida.Desafio("x", [VerificacionIdentidad.Vida.Giro.Izquierda], DateTime.UtcNow.AddMinutes(1));
+        var r = v.VerificarConVida(Gris(400, 300), desafio, Enumerable.Range(0, 8).Select(_ => Gris(320, 240)).ToList(), selfie: Gris(400, 300));
+        Assert.Equal(Veredicto.NoConcluyente, r.Veredicto);
+        Assert.False(r.PruebaDeVida);
+        Assert.Null(r.SimilitudSelfieVida);
+        Assert.Contains("No se encontró una cara en la selfie.", r.Problemas);
+        Assert.Contains("No hubo ningún momento mirando de frente.", r.Problemas);
+    }
+}

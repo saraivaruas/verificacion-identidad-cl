@@ -25,6 +25,7 @@ static class RegistroPruebas
             reverso = r.Reverso is null ? null : new { r.Reverso.Formato, r.Reverso.Interpretado, r.Reverso.TipoDocumento },
             r.ReversoCoincide,
             r.PruebaDeVida,
+            r.SimilitudSelfieVida,
             vida,
             milisegundos,
         }, Json);

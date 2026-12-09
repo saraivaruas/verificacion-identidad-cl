@@ -24,6 +24,10 @@ public sealed record OpcionesVerificacion
     /// <summary>Rango aceptado de <see cref="MedidasCara.Frontalidad"/> para la selfie (fuera de él, la cara está de lado).</summary>
     public (double Min, double Max) Frontalidad { get; init; } = (0.25, 0.75);
 
+    /// <summary>Similitud mínima entre la selfie y la mejor cara de la prueba de vida: deben ser la misma persona en la
+    /// misma sesión de cámara. En la primera prueba real las caras de frente de una misma toma dieron 0,82 a 0,92.</summary>
+    public float SimilitudMinimaSelfieVida { get; init; } = 0.55f;
+
     /// <summary>Devolver los recortes alineados en PNG (solo para la página de prueba: son imágenes biométricas).</summary>
     public bool IncluirRecortes { get; init; }
 }
@@ -49,7 +53,8 @@ public sealed record ResultadoVerificacion(
     bool? ReversoCoincide,
     byte[]? RecorteSelfie,
     byte[]? RecorteCedula,
-    ResultadoVida? Vida = null)
+    ResultadoVida? Vida = null,
+    float? SimilitudSelfieVida = null)
 {
     /// <summary>true solo si la selfie salió de una prueba de vida superada. Aun así el resultado es una recomendación
     /// para el funcionario, nunca una aprobación automática (ver los límites en <see cref="Vida.PruebaDeVida"/>).</summary>
@@ -75,7 +80,8 @@ public sealed class VerificadorIdentidad : IDisposable
         _vida = new PruebaDeVida(_detector, _reconocedor, opcionesVida);
     }
 
-    /// <summary>Verificación con una selfie suelta, sin prueba de vida.</summary>
+    /// <summary>Verificación con una selfie suelta, SIN prueba de vida: solo para pruebas y calibración. El registro real
+    /// debe usar <see cref="VerificarConVida"/>, que exige las dos cosas.</summary>
     public ResultadoVerificacion Verificar(byte[] anverso, byte[] selfie, byte[]? reverso = null, string? runEsperado = null, string? documentoEsperado = null)
     {
         var problemas = new List<string>();
@@ -84,10 +90,12 @@ public sealed class VerificadorIdentidad : IDisposable
         return Comparar(anverso, imgSelfie, self, reverso, runEsperado, documentoEsperado, problemas, null);
     }
 
-    /// <summary>Verificación con prueba de vida: <paramref name="cuadros"/> son las fotos que tomó la cámara mientras la
-    /// persona seguía el <paramref name="desafio"/>. La selfie que se compara con la cédula es el cuadro más de frente de
-    /// esa misma toma. Si la prueba de vida no se supera, el veredicto es «no concluyente».</summary>
-    public ResultadoVerificacion VerificarConVida(byte[] anverso, Desafio desafio, IReadOnlyList<byte[]> cuadros, byte[]? reverso = null, string? runEsperado = null, string? documentoEsperado = null)
+    /// <summary>Verificación completa, que exige prueba de vida y selfie: <paramref name="cuadros"/> son las fotos que tomó
+    /// la cámara mientras la persona seguía el <paramref name="desafio"/>, y <paramref name="selfie"/> la foto quieta y
+    /// nítida que se saca al terminar, en la misma sesión de cámara. La selfie debe ser de la misma persona de la prueba
+    /// de vida y es la que se compara con la cédula. Si falta algo o la prueba de vida no se supera, el veredicto es
+    /// «no concluyente».</summary>
+    public ResultadoVerificacion VerificarConVida(byte[] anverso, Desafio desafio, IReadOnlyList<byte[]> cuadros, byte[] selfie, byte[]? reverso = null, string? runEsperado = null, string? documentoEsperado = null)
     {
         var problemas = new List<string>();
         var imagenes = new List<SKBitmap>();
@@ -100,9 +108,19 @@ public sealed class VerificadorIdentidad : IDisposable
             }
             var vida = _vida.Evaluar(desafio, imagenes, out var mejor);
             problemas.AddRange(vida.Problemas);
-            if (mejor is { } m && Math.Min(m.Cara.Caja.Width, m.Cara.Caja.Height) < _op.LadoMinimoCaraSelfie * 640f / Imagen.LadoMaximo)
-                problemas.Add("La cara de la selfie es muy chica: acerque la cámara.");
-            return Comparar(anverso, mejor?.Imagen, mejor?.Cara, reverso, runEsperado, documentoEsperado, problemas, vida);
+
+            using var imgSelfie = Cargar(selfie, "selfie", problemas);
+            var self = imgSelfie is null ? null : Cara(imgSelfie, "la selfie", unaSola: true, _op.LadoMinimoCaraSelfie, problemas);
+            float? selfieVida = null;
+            if (self is not null && mejor is { } m)
+            {
+                using var recSelfie = Alineador.Recortar(imgSelfie!, self);
+                using var recVida = Alineador.Recortar(m.Imagen, m.Cara);
+                selfieVida = ReconocedorRostros.Similitud(_reconocedor.Huella(recSelfie), _reconocedor.Huella(recVida));
+                if (selfieVida < _op.SimilitudMinimaSelfieVida)
+                    problemas.Add("La selfie no parece ser de la misma persona que hizo la prueba de vida.");
+            }
+            return Comparar(anverso, imgSelfie, self, reverso, runEsperado, documentoEsperado, problemas, vida) with { SimilitudSelfieVida = selfieVida };
         }
         finally
         {
