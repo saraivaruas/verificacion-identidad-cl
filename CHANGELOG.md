@@ -5,6 +5,9 @@ Se prueba aparte, con una página de prueba propia, antes de usarse en un sistem
 
 ## 2026-12-08
 
+- **Textos de uso general** (`8981d32`): al publicarse el repositorio se quitaron de la documentación y de los comentarios
+  del código las referencias al sistema y a la institución para los que se empezó a desarrollar; el objetivo y la
+  etapa 9 del plan se describen para cualquier sistema que la use. Las versiones anteriores siguen en el historial.
 - **Licencia** (`c4ada1f`): el proyecto se publica como repositorio propio de Jorge bajo **PolyForm Noncommercial 1.0.0**
   (texto oficial en `LICENSE.md`): uso, cambios y distribución gratis solo para fines no comerciales (incluye
   organismos públicos como municipalidades), y toda copia debe llevar la línea `Required Notice` de `NOTICE` con el
