@@ -77,6 +77,31 @@ public class PruebaDeVidaPruebas
     }
 
     [Fact]
+    public void Se_puede_pasar_de_un_lado_al_otro_sin_detenerse_al_frente()
+    {
+        // Caso real del 8-dic: pedido izquierda, derecha, izquierda; la persona cruzó el frente en un solo cuadro.
+        var esperado = PruebaDeVida.Esperado(new Desafio("x", [Giro.Izquierda, Giro.Derecha, Giro.Izquierda], DateTime.UtcNow));
+        Assert.True(PruebaDeVida.SigueLaSecuencia(["frente", "izquierda", "derecha", "frente", "izquierda"], esperado));
+    }
+
+    [Fact]
+    public void Dos_giros_al_mismo_lado_exigen_volver_al_frente_entre_ellos_y_hay_que_empezar_de_frente()
+    {
+        var esperado = PruebaDeVida.Esperado(new Desafio("x", [Giro.Izquierda, Giro.Izquierda, Giro.Derecha], DateTime.UtcNow));
+        Assert.True(PruebaDeVida.SigueLaSecuencia(["frente", "izquierda", "frente", "izquierda", "derecha"], esperado));
+        Assert.False(PruebaDeVida.SigueLaSecuencia(["frente", "izquierda", "derecha"], esperado));
+        Assert.False(PruebaDeVida.SigueLaSecuencia(["izquierda", "frente", "izquierda", "derecha"], esperado));
+    }
+
+    [Fact]
+    public void Un_primer_giro_al_lado_contrario_se_sigue_rechazando()
+    {
+        // Segundo intento del 8-dic: pedido I, D, I; se vio D, D, I (el primer giro fue al lado contrario).
+        var esperado = PruebaDeVida.Esperado(new Desafio("x", [Giro.Izquierda, Giro.Derecha, Giro.Izquierda], DateTime.UtcNow));
+        Assert.False(PruebaDeVida.SigueLaSecuencia(["frente", "derecha", "frente", "derecha", "izquierda"], esperado));
+    }
+
+    [Fact]
     public void Sin_caras_la_prueba_no_se_supera_y_no_entrega_selfie()
     {
         var v = Nueva(out var det, out var rec);

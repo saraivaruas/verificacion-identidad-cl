@@ -22,7 +22,12 @@ public sealed record OpcionesVida
     public float SimilitudMinimaFrente { get; init; } = 0.55f;
 
     /// <summary>Lo mismo para las caras giradas, que se parecen menos aunque sea la misma persona.</summary>
-    public float SimilitudMinimaGiro { get; init; } = 0.30f;
+    public float SimilitudMinimaGiro { get; init; } = 0.25f;
+
+    /// <summary>Solo se comparan las caras giradas con frontalidad hasta esta distancia de 0,5. En la primera prueba
+    /// real (8-dic) los giros de perfil completo llegaron a −7,7 y dieron similitud 0,22 siendo la misma persona: de
+    /// perfil el modelo ya no reconoce bien.</summary>
+    public double GiroMaximoParaComparar { get; init; } = 1.0;
 
     public int CuadrosMaximos { get; init; } = 60;
 }
@@ -92,7 +97,7 @@ public sealed class PruebaDeVida(DetectorRostros detector, ReconocedorRostros re
             var mejor = frentes.OrderBy(c => Math.Abs(c.Frontalidad!.Value - 0.5)).ThenByDescending(c => c.Cara!.Area).First();
             var huellaMejor = Huella(mejor);
             minFrente = Muestra(frentes.Where(c => c != mejor), 4).Select(c => ReconocedorRostros.Similitud(huellaMejor, Huella(c))).DefaultIfEmpty(1f).Min();
-            minGiro = Muestra(cuadros.Where(c => c.Posicion is Posicion.Izquierda or Posicion.Derecha), 4)
+            minGiro = Muestra(cuadros.Where(c => c.Posicion is Posicion.Izquierda or Posicion.Derecha && Math.Abs(c.Frontalidad!.Value - 0.5) <= _op.GiroMaximoParaComparar), 4)
                 .Select(c => ReconocedorRostros.Similitud(huellaMejor, Huella(c))).Cast<float?>().DefaultIfEmpty(null).Min();
             if (minFrente < _op.SimilitudMinimaFrente || minGiro < _op.SimilitudMinimaGiro)
                 problemas.Add("La cara no parece ser la misma durante toda la toma.");
@@ -142,8 +147,12 @@ public sealed class PruebaDeVida(DetectorRostros detector, ReconocedorRostros re
         return r;
     }
 
+    /// <summary>Debe empezar de frente y los giros deben ir en el orden pedido. Entre dos giros a lados distintos no se
+    /// exige ver el frente sostenido: en la primera prueba real la persona pasó de izquierda a derecha de una vez,
+    /// cruzando el frente en un solo cuadro. Entre dos giros al mismo lado sí, porque si no es un solo giro.</summary>
     internal static bool SigueLaSecuencia(IReadOnlyList<string> visto, IReadOnlyList<string> esperado) =>
-        visto.SequenceEqual(esperado) || visto.SequenceEqual(esperado.Take(esperado.Count - 1));
+        visto.Count > 0 && visto[0] == "frente"
+        && visto.Where(v => v != "frente").SequenceEqual(esperado.Where(v => v != "frente"));
 
     private static string Nombre(Posicion p) => p switch { Posicion.Izquierda => "izquierda", Posicion.Derecha => "derecha", _ => "frente" };
 
