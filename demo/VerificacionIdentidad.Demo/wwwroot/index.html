@@ -66,7 +66,7 @@
         <img id="vistaAnverso" class="vista oculto" alt="">
       </div>
       <div>
-        <label for="reverso">Reverso (lado del código QR), opcional</label>
+        <label for="reverso">Reverso (lado del código QR)</label>
         <input type="file" id="reverso" accept="image/*">
         <button type="button" data-camara="reverso">Sacar foto con la cámara</button>
         <div id="revisionReverso" class="revision"></div>
@@ -74,7 +74,8 @@
       </div>
     </div>
     <div class="fila">
-      <div><label for="run">RUN escrito por la persona (opcional)</label><input type="text" id="run" placeholder="12.345.678-5" autocomplete="off"></div>
+      <div><label for="run">Tu RUT</label><input type="text" id="run" placeholder="Ej.: 16.543.210-K" autocomplete="off" inputmode="text" maxlength="12" required>
+        <div id="revisionRut" class="revision"></div></div>
       <div><label for="documento">Número de documento escrito (opcional)</label><input type="text" id="documento" placeholder="123.456.789" autocomplete="off"></div>
     </div>
     <div id="panelCarnet" class="oculto">
@@ -115,11 +116,13 @@ const CUADROS_POR_SEGUNDO = 4;
 // Foto de cada lado del carnet: viene del archivo elegido o de la cámara (la última que se haya hecho). Apenas llega
 // se revisa en el servidor; si no sirve, se descarta y se pide otra, para no perder tiempo en la prueba de vida.
 const fotos = { anverso: null, reverso: null };
+const ultimas = { anverso: null, reverso: null };   // la última foto elegida de cada lado, aunque no haya servido
+let rutValido = false;
 const validas = { anverso: false, reverso: false };
 const vistas = { anverso: 'vistaAnverso', reverso: 'vistaReverso' };
 const revisiones = { anverso: 'revisionAnverso', reverso: 'revisionReverso' };
 async function mostrar(lado, blob) {
-  fotos[lado] = blob; validas[lado] = false;
+  fotos[lado] = blob; validas[lado] = false; ultimas[lado] = blob;
   const img = $(vistas[lado]), caja = $(revisiones[lado]);
   img.classList.toggle('oculto', !blob);
   caja.className = 'revision'; caja.textContent = '';
@@ -135,7 +138,8 @@ async function mostrar(lado, blob) {
     if (r.sirve) {
       validas[lado] = true;
       caja.className = 'revision bien';
-      caja.textContent = lado === 'anverso' ? '✔ Se ve bien la cara del carnet.' : '✔ Código QR leído.';
+      caja.textContent = lado === 'anverso' ? '✔ Se ve bien la cara del carnet.'
+        : rutValido ? '✔ Código QR leído: el RUT es el de tu carnet.' : '✔ Código QR leído. Escribe tu RUT para compararlo.';
     } else {
       fotos[lado] = null;
       caja.className = 'revision mal';
@@ -149,6 +153,36 @@ async function mostrar(lado, blob) {
 }
 for (const lado of ['anverso', 'reverso'])
   $(lado).addEventListener('change', () => mostrar(lado, $(lado).files[0] || null));
+
+// Rutificador: el servidor revisa el RUT mientras se escribe (forma, dígito verificador, que no sea de ejemplo). Si
+// ya hay una foto del reverso, se vuelve a revisar para ver si su QR trae ese mismo RUT.
+let esperaRut = null, ultimoRut = '';
+$('run').addEventListener('input', () => {
+  clearTimeout(esperaRut);
+  rutValido = false;
+  const caja = $('revisionRut');
+  caja.className = 'revision'; caja.textContent = '';
+  esperaRut = setTimeout(revisarRut, 500);
+});
+$('run').addEventListener('blur', () => { clearTimeout(esperaRut); revisarRut(); });
+async function revisarRut() {
+  const valor = $('run').value.trim(), caja = $('revisionRut');
+  if (!valor) { rutValido = false; return; }
+  const datos = new FormData(); datos.append('rut', valor);
+  let r;
+  try { r = await (await fetch('revisar-rut', { method: 'POST', body: datos })).json(); }
+  catch (e) { caja.className = 'revision mal'; caja.textContent = '✘ No se pudo revisar el RUT: ' + e.message; return; }
+  if ($('run').value.trim() !== valor) return;   // siguió escribiendo
+  rutValido = r.valido;
+  if (r.valido) {
+    $('run').value = r.conPuntos;
+    caja.className = 'revision bien'; caja.textContent = '✔ RUT válido. Falta comprobar que sea el de tu carnet (con el QR del reverso).';
+    if (r.conPuntos !== ultimoRut && ultimas.reverso) mostrar('reverso', ultimas.reverso);
+    ultimoRut = r.conPuntos;
+  } else {
+    caja.className = 'revision mal'; caja.textContent = '✘ ' + r.problema;
+  }
+}
 
 // Cámara para el carnet: la trasera en el teléfono, sin espejo (para que el texto se lea derecho) y a la mayor
 // resolución que dé. No hay botón de capturar: la cámara manda fotos seguidas al servidor y se queda con la que sirve.
@@ -231,11 +265,12 @@ async function escanear(lado, token) {
 }
 
 function aceptar(lado, blob) {
-  fotos[lado] = blob; validas[lado] = true; $(lado).value = '';
+  fotos[lado] = blob; validas[lado] = true; ultimas[lado] = blob; $(lado).value = '';
   const img = $(vistas[lado]); img.src = URL.createObjectURL(blob); img.classList.remove('oculto');
   const caja = $(revisiones[lado]);
   caja.className = 'revision bien';
-  caja.textContent = lado === 'anverso' ? '✔ Se ve bien la cara del carnet.' : '✔ Código QR leído.';
+  caja.textContent = lado === 'anverso' ? '✔ Se ve bien la cara del carnet.'
+    : rutValido ? '✔ Código QR leído: el RUT es el de tu carnet.' : '✔ Código QR leído. Escribe tu RUT para compararlo.';
 }
 
 function rechazar(lado, problemas) {
@@ -267,7 +302,8 @@ function cuadro(video, ancho = 640, calidad = 0.85) {
 
 $('iniciarVida').onclick = async () => {
   if (!fotos.anverso || !validas.anverso) { alert('Primero saca o sube una foto del anverso del carnet que se vea bien (debe salir ✔).'); return; }
-  if (fotos.reverso && !validas.reverso) { alert('Espera a que se revise la foto del reverso o saca otra.'); return; }
+  if (!rutValido) { alert('Primero escribe tu RUT y espera a que salga ✔.'); $('run').focus(); return; }
+  if (!fotos.reverso || !validas.reverso) { alert('Falta una foto del reverso del carnet en la que se lea el código QR y que traiga tu RUT (debe salir ✔).'); return; }
   cerrarCamaraCarnet();
   const boton = $('iniciarVida'), video = $('video'), instr = $('instruccion'), modal = $('modalVida');
   const sesion = ++sesionVida;
@@ -349,7 +385,7 @@ function borrarImagenes() {
     const img = $(vistas[lado]);
     if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
     img.removeAttribute('src'); img.classList.add('oculto');
-    fotos[lado] = null; validas[lado] = false; $(lado).value = '';
+    fotos[lado] = null; validas[lado] = false; ultimas[lado] = null; $(lado).value = '';
     $(revisiones[lado]).className = 'revision'; $(revisiones[lado]).textContent = '';
   }
   $('iniciarVida').textContent = 'Iniciar prueba de vida';

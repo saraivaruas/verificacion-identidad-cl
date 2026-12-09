@@ -6,6 +6,7 @@
 // sesión ni protección para exponerla en internet.
 using Microsoft.AspNetCore.Http.Features;
 using VerificacionIdentidad;
+using VerificacionIdentidad.Cedula;
 using VerificacionIdentidad.Vida;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -90,6 +91,14 @@ app.MapPost("/verificar-vivo", async (HttpRequest req, VerificadorIdentidad veri
         return Results.Ok(Respuesta(r, cronometro.ElapsedMilliseconds));
     }
     finally { Borrar([anverso, selfie, reverso, .. cuadros]); }
+}).DisableAntiforgery();
+
+// Rutificador: la página revisa el RUT mientras se escribe, con la misma regla que la verificación.
+app.MapPost("/revisar-rut", async (HttpRequest req) =>
+{
+    var form = await req.ReadFormAsync();
+    var r = Rutificador.Revisar(Texto(form, "rut"));
+    return Results.Ok(new { valido = r.Valido, r.Problema, conPuntos = r.Rut is { } x ? Rutificador.ConPuntos(x) : null });
 }).DisableAntiforgery();
 
 // Revisión inmediata de una foto del carnet: si no sirve, la página pide otra antes de seguir.
