@@ -2,7 +2,8 @@
 
 ## Objetivo
 Comprobar en línea que quien se registra con un RUN y un número de documento es el titular de esa cédula, no solo
-que los datos calcen entre sí. La librería compara la cara de la cédula con una
+que los datos calcen entre sí. Nació como colaboración con Invest HUB (registro de emprendedores), donde está en
+evaluación. La librería compara la cara de la cédula con una
 selfie y lee el código del reverso para cruzar RUN y número de documento.
 
 ## Etapas
@@ -21,6 +22,6 @@ selfie y lee el código del reverso para cruzar RUN y número de documento.
    el detector de carnet y el lector de QR de WeChat; falta probarlo con la webcam y un carnet reales, y desde el
    teléfono (necesita https y abrir la página en la red local). La captura con la
    webcam se probó y se quitó; si se retoma, que sea con la cámara del teléfono (https) o un lector de QR más fuerte.
-9. **Usarla en un sistema real:** solo si la etapa 8 da buenos resultados y el responsable de los datos aprueba el
+9. **Usarla en un sistema real (primero, Invest HUB):** solo si la etapa 8 da buenos resultados y el responsable de los datos aprueba el
    tratamiento de datos biométricos (dato sensible, Ley 21.719: consentimiento expreso, plazo de conservación,
    registro de actividades de tratamiento y política de privacidad).

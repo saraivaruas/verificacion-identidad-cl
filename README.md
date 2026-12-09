@@ -7,6 +7,13 @@ sin servicios externos, y las imágenes se usan solo para la verificación.
 
 Autor: **Jorge Luis Saraiva Ruas** ([@saraivaruas](https://github.com/saraivaruas)).
 
+## Origen: colaboración con Invest HUB
+
+Nació como colaboración con **Invest HUB**, plataforma municipal de apoyo a emprendedores desarrollada por el mismo
+autor, para comprobar en línea que quien se registra es el titular de la cédula que presenta. En Invest HUB está **en
+evaluación**: se integrará si las pruebas con personas reales dan buenos resultados y se aprueba el tratamiento de
+datos biométricos. Se publica aparte para que cualquier sistema sin fines comerciales pueda usarla.
+
 **Estado: en pruebas.** Ver `ROADMAP.md` y `CHANGELOG.md`.
 
 ## Preparar
