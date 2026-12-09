@@ -29,5 +29,6 @@ var r = verificador.Verificar(anverso, selfie, reverso, run: "12.345.678-5", doc
 ```
 
 Con prueba de vida: `Desafios.Crear()` entrega la secuencia de giros; la cámara toma los cuadros mientras la persona
-la sigue y `verificador.VerificarConVida(anverso, desafio, cuadros, …)` evalúa todo junto. Aun así el resultado es una
+la sigue, al final se saca la selfie, y `verificador.VerificarConVida(anverso, desafio, cuadros, selfie, …)` evalúa
+todo junto. Aun así el resultado es una
 recomendación para el funcionario, no una aprobación automática.

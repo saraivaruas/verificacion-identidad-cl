@@ -5,6 +5,12 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Prueba de vida y selfie obligatorias** (`da726d3`): `VerificarConVida` ahora exige también la selfie, una foto
+  quieta y nítida que la cámara saca al terminar los giros (cuenta 3, 2, 1), en la misma sesión. La selfie debe ser
+  de la misma persona que hizo la prueba de vida (similitud mínima 0,55; las caras de frente de una misma toma dieron
+  0,82 a 0,92) y es la que se compara con la cédula, a mejor resolución que los cuadros de la prueba. La página de
+  prueba ya no permite verificar con una selfie subida (se quitó `POST /verificar`); `Verificar` sin prueba de vida
+  queda en la librería solo para pruebas. 61 pruebas.
 - **Primera prueba con una persona real** (8-dic, 3 intentos, registro local): un intento superó la prueba de vida y dio
   «es la misma persona» con similitud 0,786 (umbral 0,363), cédula con QR leído y coincidente, unos 2 segundos por
   verificación. La orientación izquierda/derecha resultó correcta. Ajustes (`da430e4`): (1) entre dos giros a lados
