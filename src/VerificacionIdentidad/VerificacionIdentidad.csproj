@@ -4,6 +4,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Authors>Jorge Luis Saraiva Ruas</Authors>
+    <Copyright>Copyright (c) 2026 Jorge Luis Saraiva Ruas</Copyright>
+    <PackageLicenseExpression>PolyForm-Noncommercial-1.0.0</PackageLicenseExpression>
+    <Description>Verificación de identidad con la cédula chilena: carnet, selfie, prueba de vida, QR y RUT.</Description>
   </PropertyGroup>
 
   <ItemGroup>

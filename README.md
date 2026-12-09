@@ -1,8 +1,13 @@
 # VerificacionIdentidad
 
-Comprueba que la persona de una selfie es la titular de la cédula de identidad chilena que presenta.
+Comprueba que la persona de una selfie es la titular de la cédula de identidad chilena que presenta: detecta el
+carnet en la foto, compara su cara con una selfie tomada al final de una prueba de vida (giros de cabeza al azar), lee
+el QR del reverso y comprueba que el RUT escrito sea válido y el mismo del carnet. Todo corre en el propio servidor,
+sin servicios externos, y las imágenes se usan solo para la verificación.
 
-**Estado: en pruebas, fuera del DataHub.** Ver `ROADMAP.md`.
+Autor: **Jorge Luis Saraiva Ruas** ([@saraivaruas](https://github.com/saraivaruas)).
+
+**Estado: en pruebas.** Ver `ROADMAP.md` y `CHANGELOG.md`.
 
 ## Preparar
 
@@ -24,7 +29,8 @@ Abrir `http://localhost:5095`. Para usar la cámara desde un teléfono la págin
 
 ```csharp
 using var verificador = new VerificadorIdentidad();          // busca la carpeta «modelos» o VERIFICACION_MODELOS
-var r = verificador.Verificar(anverso, selfie, reverso, run: "12.345.678-5", documento: "123.456.789");
+var rut = Rutificador.Revisar("16.543.210-K");               // forma, dígito verificador y que no sea de ejemplo
+var r = verificador.Verificar(anverso, selfie, reverso, run: "16.543.210-K", documento: "123.456.789");
 // r.Veredicto: Coincide | NoCoincide | NoConcluyente; r.Problemas explica por qué.
 ```
 
@@ -32,3 +38,19 @@ Con prueba de vida: `Desafios.Crear()` entrega la secuencia de giros; la cámara
 la sigue, al final se saca la selfie, y `verificador.VerificarConVida(anverso, desafio, cuadros, selfie, …)` evalúa
 todo junto. Aun así el resultado es una
 recomendación para el funcionario, no una aprobación automática.
+
+## Licencia
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). En resumen (el texto que vale es el de la licencia):
+
+- **Se puede** usar, copiar, modificar y distribuir **gratis para fines no comerciales**: uso personal, estudio e
+  investigación, y en organizaciones benéficas, establecimientos educacionales, organismos públicos y de gobierno
+  (por ejemplo, municipalidades), sin importar cómo se financien.
+- **No se puede** usar con fines comerciales (venderlo, incluirlo en un producto o servicio pagado, etc.) sin un
+  permiso aparte del autor.
+- **Hay que nombrar al autor:** toda copia debe llevar la licencia y la línea `Required Notice` del archivo
+  [NOTICE](NOTICE).
+- Se entrega tal cual, sin garantías.
+
+Para un uso comercial, escribir al autor. Las bibliotecas y modelos de terceros tienen sus propias licencias:
+ver [TERCEROS.md](TERCEROS.md).
