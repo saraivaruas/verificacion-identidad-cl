@@ -5,6 +5,9 @@ Se prueba aparte, con una página de prueba propia, antes de usarse en un sistem
 
 ## 2026-12-08
 
+- **Colaboración con Invest HUB** (`8b4e55b`): el README suma la sección «Origen» y el plan nombra a Invest HUB (plataforma
+  municipal de apoyo a emprendedores, del mismo autor) como el proyecto con el que nació la librería y donde está en
+  evaluación. No se dice que esté integrada, porque aún no lo está.
 - **Textos de uso general** (`8981d32`): al publicarse el repositorio se quitaron de la documentación y de los comentarios
   del código las referencias al sistema y a la institución para los que se empezó a desarrollar; el objetivo y la
   etapa 9 del plan se describen para cualquier sistema que la use. Las versiones anteriores siguen en el historial.
