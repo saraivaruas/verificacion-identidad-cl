@@ -1,7 +1,7 @@
 # Registro de cambios — VerificacionIdentidad
 
 Librería en C# (.NET 10) para comprobar que la persona de una selfie es la misma de la foto de su cédula de identidad.
-Se prueba aparte del DataHub; si los resultados son buenos se integra al registro de emprendedores.
+Se prueba aparte, con una página de prueba propia, antes de usarse en un sistema real.
 
 ## 2026-12-08
 
@@ -33,7 +33,7 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
   entero en memoria (ASP.NET pasaba a un archivo temporal todo lo de más de 64 KB), las fotos, cuadros y selfie se
   sobrescriben con ceros apenas hay resultado (también en la revisión de cada lado del carnet), ya no se devuelven al
   navegador los recortes de la cara y todas las respuestas llevan `Cache-Control: no-store`. La respuesta trae una
-  `constancia` (fecha, verificada sí/no, veredicto, prueba de vida, método) que es lo único que guardaría el DataHub.
+  `constancia` (fecha, verificada sí/no, veredicto, prueba de vida, método) que es lo único que guardaría el sistema que la use.
   Límite honesto: .NET puede dejar copias intermedias en memoria hasta que pasa el recolector; nunca en disco ni en
   el registro.
 - **Vuelve el escaneo automático del carnet** (`0dc8f95`), a pedido de Jorge («crear un escáner bueno»), con las piezas
@@ -146,7 +146,7 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
   funcionario, no una aprobación automática. Los umbrales de calidad son de partida y deben calibrarse. 43 pruebas.
 - **Reverso de la cédula** (`4d64721`): `LectorReverso` busca el QR (o el PDF417 de las cédulas anteriores a 2013) y del
   enlace del Registro Civil saca el RUN, validado con su dígito verificador (`Rut`), el tipo y el número de documento,
-  normalizado con la misma regla que `CedulaHelper` del DataHub. Solo acepta enlaces https a `registrocivil.cl`; el
+  normalizado sin espacios, puntos ni guiones y en mayúsculas. Solo acepta enlaces https a `registrocivil.cl`; el
   PDF417 se reconoce pero aún no se interpreta. No comprueba la vigencia. 36 pruebas, incluida la lectura de un QR
   generado dentro de una imagen del tamaño de un reverso; **falta probarlo con el reverso de una cédula real**,
   sobre todo la cédula nueva de 2025, cuyo QR podría tener otra forma.
@@ -160,6 +160,6 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
   50 megapíxeles y trabaja con un lado mayor de 1.600 píxeles. 12 pruebas; **falta probar el detector con fotos de
   caras reales** (no hay fotos de prueba en el repositorio).
 - **Estructura inicial** (`cf91573`): solución con la librería (`src/`), las pruebas (`tests/`) y una página de prueba
-  (`demo/`). Usa ONNX Runtime, SkiaSharp 4.154 (la misma versión del DataHub) y ZXing.Net. Los modelos de OpenCV Zoo
+  (`demo/`). Usa ONNX Runtime, SkiaSharp 4.154 y ZXing.Net. Los modelos de OpenCV Zoo
   (YuNet, MIT; SFace, Apache 2.0) no se versionan: `scripts/descargar-modelos.sh` los baja y rechaza el archivo si su
   huella SHA-256 no coincide.

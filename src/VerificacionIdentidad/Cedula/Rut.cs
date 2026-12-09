@@ -24,6 +24,6 @@ public readonly record struct Rut(int Cuerpo, char Verificador)
         return (11 - suma % 11) switch { 11 => '0', 10 => 'K', var d => (char)('0' + d) };
     }
 
-    /// <summary>Forma sin puntos, «12345678-5», la que usa el DataHub para comparar.</summary>
+    /// <summary>Forma sin puntos, «12345678-5», la que se usa para comparar.</summary>
     public override string ToString() => $"{Cuerpo}-{Verificador}";
 }

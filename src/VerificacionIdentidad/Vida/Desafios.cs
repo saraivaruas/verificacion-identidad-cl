@@ -9,8 +9,7 @@ public enum Giro { Izquierda, Derecha }
 /// <summary>Secuencia de giros al azar que la persona debe hacer frente a la cámara. Se usa una sola vez y vence.</summary>
 public sealed record Desafio(string Id, IReadOnlyList<Giro> Pasos, DateTime ExpiraUtc);
 
-/// <summary>Entrega desafíos y los consume. Vive en memoria del proceso: sirve para un solo servidor (como la VM del
-/// DataHub); con varios servidores habría que guardarlos en la base.</summary>
+/// <summary>Entrega desafíos y los consume. Vive en memoria del proceso: sirve para un solo servidor; con varios servidores habría que guardarlos en la base.</summary>
 public sealed class Desafios(TimeSpan? vigencia = null, int pasos = 3)
 {
     private readonly ConcurrentDictionary<string, Desafio> _activos = new();

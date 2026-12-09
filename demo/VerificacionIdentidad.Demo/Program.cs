@@ -51,7 +51,7 @@ static object Respuesta(ResultadoVerificacion r, long ms) => new
     vida = r.Vida,
     similitudSelfieVida = r.SimilitudSelfieVida,
     milisegundos = ms,
-    // Lo único que guardaría el DataHub en la cuenta: sin imágenes, sin huella de la cara, sin RUN.
+    // Lo único que guardaría el sistema en la cuenta de la persona: sin imágenes, sin huella de la cara, sin RUN.
     constancia = new
     {
         fechaUtc = DateTime.UtcNow,

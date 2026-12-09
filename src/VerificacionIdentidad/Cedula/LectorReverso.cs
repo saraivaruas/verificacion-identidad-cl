@@ -7,7 +7,7 @@ namespace VerificacionIdentidad.Cedula;
 /// <summary>Lo que se pudo leer del código del reverso de la cédula.</summary>
 /// <param name="Formato">«QR» (cédulas desde 2013) o «PDF417» (cédulas anteriores); null si no se encontró código.</param>
 /// <param name="Run">RUN leído, ya validado con su dígito verificador; null si no venía o no calzaba.</param>
-/// <param name="NumeroDocumento">Número de documento (serie) normalizado como lo guarda el DataHub (sin puntos, en mayúsculas).</param>
+/// <param name="NumeroDocumento">Número de documento (serie) normalizado (sin puntos, en mayúsculas).</param>
 /// <param name="Interpretado">true si el contenido tenía la forma conocida del Registro Civil.</param>
 public sealed record DatosReverso(string? Formato, Rut? Run, string? NumeroDocumento, string? TipoDocumento, bool Interpretado)
 {
@@ -125,7 +125,7 @@ public static class LectorReverso
         return new DatosReverso("QR", run, serie, tipo, run is not null && serie is not null);
     }
 
-    /// <summary>Misma regla que <c>CedulaHelper.Normalizar</c> del DataHub: sin espacios, puntos ni guiones, en mayúsculas,
+    /// <summary>Normaliza el número de documento: sin espacios, puntos ni guiones, en mayúsculas,
     /// de 6 a 15 letras o números con al menos un número.</summary>
     public static string? NormalizarDocumento(string? texto)
     {
