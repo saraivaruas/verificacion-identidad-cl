@@ -16,5 +16,7 @@ selfie y lee el código del reverso para cruzar RUN y número de documento.
    de giros al azar (8-dic-2026, `a38bcca`); falta probarla con personas y calibrar. Una prueba pasiva (modelo
    antisuplantación) o certificada (iBeta) queda para después.
 8. **Medir con personas reales** (aciertos y falsos aceptados) y fijar el umbral: EN CURSO; primera persona el 8-dic (similitud 0,786 con su cédula). Falta probar con otras personas para medir los falsos aceptados.
+8b. **Comprobar que el anverso es un carnet** y no otra foto con una cara: pendiente (8-dic-2026). La captura con la
+   webcam se probó y se quitó; si se retoma, que sea con la cámara del teléfono (https) o un lector de QR más fuerte.
 9. **Integrar al DataHub:** solo si la etapa 8 da buenos resultados y la Municipalidad aprueba el tratamiento de datos
    biométricos (dato sensible, Ley 21.719: consentimiento expreso, plazo de conservación, DH-05 y Política).

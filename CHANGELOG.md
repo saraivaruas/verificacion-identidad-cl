@@ -5,6 +5,12 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Se quita la cámara del carnet** (`5eb5aca`): en la cuarta prueba real el escaneo del anverso aceptó al instante la
+  cara de la persona que tenía delante la webcam (caras de 211 y 223 px muy nítidas; la del carnet mide ~140 px) y el
+  del reverso hizo 50 intentos sin leer el QR con una cámara de 1280×720. Por decisión de Jorge el carnet vuelve a
+  subirse solo como archivo, manteniendo la revisión inmediata (✔ o ✘ con qué hacer). La librería conserva
+  `rapido` en la lectura del QR. **Pendiente:** el anverso acepta cualquier foto con una cara, también una que no sea
+  de un carnet; hay que comprobar que la foto sea de un documento.
 - **Escaneo automático de las dos caras del carnet** (`c5ce5ca`): ya no hay botón «Capturar». Al abrir la cámara, la
   página manda una foto del recuadro al servidor cada ~0,5 s (`rapido=1` para el QR) y se queda con la primera que
   sirve: la cara del carnet bien visible o el QR leído. Muestra los intentos y el motivo del último rechazo; a los
