@@ -5,6 +5,11 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Prueba de vida y selfie en una ventana modal** (`cc2ca4b`): el botón abre una ventana con la cámara, el guion de
+  giros y la selfie; el resultado y la constancia salen ahí mismo. La cámara se apaga apenas se saca la selfie.
+  Cancelar (o Esc) cierra la ventana, apaga la cámara y descarta lo tomado sin enviar nada. Con el resultado se
+  borran de la página las fotos del carnet y sus vistas previas, y los cuadros y la selfie se sueltan siempre, salga
+  bien o mal. Comprobado en el navegador con una cámara simulada (verificación completa y cancelación a mitad).
 - **Las imágenes solo sirven para verificar** (`224c028`, Ley 21.719: biometría = dato sensible): el formulario se lee
   entero en memoria (ASP.NET pasaba a un archivo temporal todo lo de más de 64 KB), las fotos, cuadros y selfie se
   sobrescriben con ceros apenas hay resultado (también en la revisión de cada lado del carnet), ya no se devuelven al
