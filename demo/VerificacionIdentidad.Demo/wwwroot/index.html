@@ -33,15 +33,9 @@
   table { border-collapse: collapse; font-size: .9rem; margin-top: 8px; }
   td, th { border: 1px solid var(--borde); padding: 4px 8px; text-align: left; }
   .oculto { display: none !important; }
-  #panelCarnet { margin-top: 16px; }
   .revision { font-size: .9rem; margin-top: 6px; }
   .revision.bien { color: var(--ok); } .revision.mal { color: var(--no); } .revision.espera { color: var(--suave); }
   .revision ul { margin: 4px 0 0; padding-left: 18px; }
-  #panelCarnet .camara { max-width: 560px; }
-  #videoCarnet { transform: none; }
-  .guia { position: absolute; left: 8%; right: 8%; top: 50%; aspect-ratio: 85.6 / 54; transform: translateY(-50%); border: 3px dashed rgba(255,255,255,.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
-  .guia.cuadrada { left: 50%; right: auto; height: 65%; aspect-ratio: 1; transform: translate(-50%, -50%); }
-  .camara { overflow: hidden; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -55,14 +49,12 @@
       <div>
         <label for="anverso">Anverso (lado de la foto)</label>
         <input type="file" id="anverso" accept="image/*">
-        <button type="button" data-camara="anverso">Sacar foto con la cámara</button>
         <div id="revisionAnverso" class="revision"></div>
         <img id="vistaAnverso" class="vista oculto" alt="">
       </div>
       <div>
         <label for="reverso">Reverso (lado del código QR), opcional</label>
         <input type="file" id="reverso" accept="image/*">
-        <button type="button" data-camara="reverso">Sacar foto con la cámara</button>
         <div id="revisionReverso" class="revision"></div>
         <img id="vistaReverso" class="vista oculto" alt="">
       </div>
@@ -70,15 +62,6 @@
     <div class="fila">
       <div><label for="run">RUN escrito por la persona (opcional)</label><input type="text" id="run" placeholder="12.345.678-5" autocomplete="off"></div>
       <div><label for="documento">Número de documento escrito (opcional)</label><input type="text" id="documento" placeholder="123.456.789" autocomplete="off"></div>
-    </div>
-    <div id="panelCarnet" class="oculto">
-      <p id="tituloCarnet" class="estado" style="margin-top:0"></p>
-      <div class="camara">
-        <video id="videoCarnet" autoplay playsinline muted></video>
-        <div class="guia"></div>
-      </div>
-      <div id="estadoCarnet" class="revision espera"></div>
-      <button type="button" id="cancelarCarnet">Cancelar</button>
     </div>
   </fieldset>
 
@@ -101,8 +84,9 @@ const $ = id => document.getElementById(id);
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const CUADROS_POR_SEGUNDO = 4;
 
-// Foto de cada lado del carnet: viene del archivo elegido o de la cámara (la última que se haya hecho). Apenas llega
-// se revisa en el servidor; si no sirve, se descarta y se pide otra, para no perder tiempo en la prueba de vida.
+// Foto de cada lado del carnet: se sube como archivo (sacarla con la webcam se probó el 8-dic y se quitó: aceptaba la
+// cara de la persona en vez de la del carnet y con 1280×720 no leía el QR). Apenas llega se revisa en el servidor; si
+// no sirve, se descarta y se pide otra, para no perder tiempo en la prueba de vida.
 const fotos = { anverso: null, reverso: null };
 const validas = { anverso: false, reverso: false };
 const vistas = { anverso: 'vistaAnverso', reverso: 'vistaReverso' };
@@ -139,97 +123,6 @@ async function mostrar(lado, blob) {
 for (const lado of ['anverso', 'reverso'])
   $(lado).addEventListener('change', () => mostrar(lado, $(lado).files[0] || null));
 
-// Cámara para el carnet: la trasera en el teléfono, sin espejo (para que el texto se lea derecho) y a la mayor
-// resolución que dé. No hay botón de capturar: la cámara manda una foto del recuadro cada medio segundo al servidor y
-// se queda con la primera que sirve (la cara bien visible, o el QR leído). Así la persona solo acerca o aleja el carnet.
-let flujoCarnet = null, escaneo = 0;
-function cerrarCamaraCarnet() {
-  escaneo++;                                   // detiene el escaneo en curso
-  if (flujoCarnet) flujoCarnet.getTracks().forEach(t => t.stop());
-  flujoCarnet = null;
-  $('panelCarnet').classList.add('oculto');
-}
-document.querySelectorAll('[data-camara]').forEach(b => b.onclick = async () => {
-  cerrarCamaraCarnet();
-  const lado = b.dataset.camara, token = escaneo;
-  try {
-    flujoCarnet = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-  } catch (e) {
-    alert('No se pudo usar la cámara: ' + e.message + '\nDesde un teléfono la página debe abrirse con https.');
-    return;
-  }
-  $('tituloCarnet').textContent = lado === 'anverso'
-    ? 'Pon el lado de la foto del carnet dentro del recuadro, sin reflejos. Se captura solo cuando se vea bien.'
-    : 'Pon el código QR dentro del cuadrado y acércalo o aléjalo despacio hasta que se lea. Se captura solo.';
-  document.querySelector('.guia').classList.toggle('cuadrada', lado === 'reverso');
-  const video = $('videoCarnet');
-  video.srcObject = flujoCarnet;
-  $('panelCarnet').classList.remove('oculto');
-  await new Promise(r => video.readyState >= 2 ? r() : video.onloadeddata = r);
-  escanear(lado, token);
-});
-$('cancelarCarnet').onclick = cerrarCamaraCarnet;
-
-// Recorta lo que está dentro del recuadro guía (más un margen), para que el carnet o el código llenen la foto.
-// Anverso: 84 % del ancho, con forma de cédula. Reverso: un cuadrado del 65 % del alto, solo para el QR.
-function recorteGuia(video, lado) {
-  const W = video.videoWidth, H = video.videoHeight;
-  let w, h;
-  if (lado === 'reverso') { w = h = Math.min(W, H, H * 0.65 * 1.1); }
-  else { w = W * 0.84 * 1.08; h = w * 54 / 85.6; if (h > H) { h = H; w = Math.min(W, h * 85.6 / 54); } }
-  const x = (W - w) / 2, y = (H - h) / 2;
-  const c = document.createElement('canvas');
-  c.width = Math.round(w); c.height = Math.round(h);
-  c.getContext('2d').drawImage(video, x, y, w, h, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.95));
-}
-
-async function escanear(lado, token) {
-  const video = $('videoCarnet'), estado = $('estadoCarnet'), inicio = performance.now();
-  let intentos = 0;
-  estado.className = 'revision espera'; estado.textContent = 'Buscando…';
-  while (token === escaneo) {
-    const foto = await recorteGuia(video, lado);
-    const datos = new FormData();
-    datos.append('lado', lado); datos.append('foto', foto, lado + '.jpg');
-    datos.append('run', $('run').value); datos.append('documento', $('documento').value);
-    datos.append('rapido', '1'); datos.append('automatico', '1');
-    datos.append('videoAncho', video.videoWidth); datos.append('videoAlto', video.videoHeight);
-    let r;
-    try { r = await (await fetch('revisar-carnet', { method: 'POST', body: datos })).json(); }
-    catch (e) { r = { sirve: false, problemas: ['No se pudo revisar: ' + e.message] }; }
-    if (token !== escaneo) return;
-    intentos++;
-    if (r.sirve) { aceptar(lado, foto); cerrarCamaraCarnet(); return; }
-    if (r.codigoLeido) {
-      // El QR se leyó pero no calza con el RUN o el documento escritos: no sirve seguir escaneando.
-      cerrarCamaraCarnet(); rechazar(lado, r.problemas); return;
-    }
-    const segundos = Math.round((performance.now() - inicio) / 1000);
-    estado.innerHTML = `Buscando… ${intentos} intentos, ${segundos} s. ${texto((r.problemas || [])[0] || '')}`
-      + (segundos >= 15 ? (lado === 'reverso'
-          ? '<br><b>Tu cámara no logra leer el código.</b> Puedes cancelar y seguir sin el reverso (es opcional), o subir una foto sacada con el teléfono.'
-          : '<br><b>No se logra ver bien la cara del carnet.</b> Prueba con más luz y sin reflejos, o sube una foto sacada con el teléfono.') : '');
-    await espera(350);
-  }
-}
-
-function aceptar(lado, blob) {
-  fotos[lado] = blob; validas[lado] = true; $(lado).value = '';
-  const img = $(vistas[lado]); img.src = URL.createObjectURL(blob); img.classList.remove('oculto');
-  const caja = $(revisiones[lado]);
-  caja.className = 'revision bien';
-  caja.textContent = lado === 'anverso' ? '✔ Se ve bien la cara del carnet.' : '✔ Código QR leído.';
-}
-
-function rechazar(lado, problemas) {
-  fotos[lado] = null; validas[lado] = false; $(lado).value = '';
-  $(vistas[lado]).classList.add('oculto');
-  const caja = $(revisiones[lado]);
-  caja.className = 'revision mal';
-  caja.innerHTML = '✘ Esta foto no sirve:<ul>' + problemas.map(p => `<li>${texto(p)}</li>`).join('') + '</ul>';
-}
-
 function datosCedula() {
   const datos = new FormData();
   datos.append('anverso', fotos.anverso, 'anverso.jpg');
@@ -250,9 +143,8 @@ function cuadro(video, ancho = 640, calidad = 0.85) {
 }
 
 $('iniciarVida').onclick = async () => {
-  if (!fotos.anverso || !validas.anverso) { alert('Primero saca o sube una foto del anverso del carnet que se vea bien (debe salir ✔).'); return; }
+  if (!fotos.anverso || !validas.anverso) { alert('Primero sube una foto del anverso del carnet que se vea bien (debe salir ✔).'); return; }
   if (fotos.reverso && !validas.reverso) { alert('Espera a que se revise la foto del reverso o saca otra.'); return; }
-  cerrarCamaraCarnet();
   const boton = $('iniciarVida'), video = $('video'), instr = $('instruccion');
   boton.disabled = true;
   let flujo;
