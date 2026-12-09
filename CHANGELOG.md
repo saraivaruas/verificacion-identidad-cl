@@ -7,7 +7,7 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 - **Vuelve el escaneo automático del carnet** (`0dc8f95`), a pedido de Jorge («crear un escáner bueno»), con las piezas
   nuevas: el anverso manda el cuadro entero de la cámara para que el servidor encuentre la tarjeta por sus bordes, y
-  se acepta recién con dos cuadros buenos seguidos; el reverso manda el recuadro guía y el servidor lo lee con WeChat.
+  se acepta recién con dos cuadros buenos seguidos; el reverso manda el recuadro guía y el servidor lo lee con WeChat. (Estos ajustes de la página quedaron en `beffb52`: el commit anterior solo traía de vuelta el escáner.)
   Comprobado en el navegador con una cámara simulada: sin código sigue buscando, y con un QR de 2,5 px por módulo
   algo desenfocado lo captura en menos de 1 s (cada lectura en el servidor tarda ~15 ms). Falta la prueba con la
   webcam y un carnet reales.
