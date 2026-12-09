@@ -11,7 +11,7 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
   alto. Si no hay tarjeta pero la foto misma tiene proporción de carnet (1,45 a 1,70) se toma como ya recortada; el
   16:9 de la webcam queda fuera. Se rechaza al tiro con «No se ve el carnet completo…» o «La cara no está donde va en
   un carnet…». Se puede apagar con `ExigirCarnet = false`. El registro de pruebas anota si la tarjeta se encontró por
-  sus bordes. 79 pruebas (con tarjetas sintéticas: falta calibrar con fotos reales).
+  sus bordes (corregido en `36700d7`: también se había puesto en el registro de verificaciones y la página no compilaba). 79 pruebas (con tarjetas sintéticas: falta calibrar con fotos reales).
 - **Lector de QR de WeChat** (`31910fb`): se agrega OpenCvSharp 4.14 (con su runtime oficial para Linux x64) y el
   lector de QR de WeChat de OpenCV, que usa una red para encontrar el código y otra para agrandarlo. Sus 4 modelos
   (opencv_3rdparty, Apache 2.0, ~1 MB) se bajan con `scripts/descargar-modelos.sh` y se comprueba su huella. Banco de
