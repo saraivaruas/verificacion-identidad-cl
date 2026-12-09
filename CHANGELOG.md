@@ -5,6 +5,11 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Rutificador en la página** (`9caf0d1`): el campo «Tu RUT» es obligatorio y se revisa en el servidor mientras se
+  escribe (`POST /revisar-rut`, la misma regla de la librería): ✔ y se reescribe con puntos, o ✘ con el motivo. El
+  reverso pasa a ser obligatorio; al cambiar el RUT se vuelve a revisar la última foto del reverso y se avisa si su
+  QR trae otro RUT. La prueba de vida no parte sin RUT válido y reverso ✔. Comprobado en el navegador: dígito malo,
+  RUT de ejemplo, RUT de otra persona (rechazado contra el QR) y el propio (✔).
 - **Rutificador** (`18db95e`): `Rutificador.Revisar` dice si el RUT escrito es verdadero en lo que se puede comprobar
   sin consultar al Registro Civil: solo números, puntos, guion y K; de 6 a 8 dígitos más el verificador; dígito
   verificador correcto (módulo 11); y que no sea un RUT de ejemplo (todos los dígitos iguales, 12.345.678-5,
