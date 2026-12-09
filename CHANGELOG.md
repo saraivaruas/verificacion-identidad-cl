@@ -5,6 +5,14 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Escaneo automático de las dos caras del carnet** (`c5ce5ca`): ya no hay botón «Capturar». Al abrir la cámara, la
+  página manda una foto del recuadro al servidor cada ~0,5 s (`rapido=1` para el QR) y se queda con la primera que
+  sirve: la cara del carnet bien visible o el QR leído. Muestra los intentos y el motivo del último rechazo; a los
+  15 s sin éxito sugiere seguir sin el reverso (es opcional) o subir una foto del teléfono. Si el QR se lee pero no
+  calza con el RUN o el documento escritos, se detiene y lo dice. Para el reverso el recuadro es un cuadrado del 65 %
+  del alto, para que el QR llene la imagen. El registro anota en cada revisión si fue automática, la resolución real
+  de la cámara y el tamaño de la foto (sin la foto). Probado en el navegador con una cámara simulada que el escaneo
+  corre, muestra los intentos y se detiene al cancelar; **falta probarlo con la cámara y el carnet reales**.
 - **Lectura rápida del QR** (`b9ff60f`): en la tercera prueba real el reverso sacado con la cámara del computador se
   rechazó 6 veces seguidas (cada revisión completa tardaba ~1,2 s). `LectorReverso.Leer(img, rapido: true)` y
   `RevisarReverso(…, rapido: true)` hacen solo los intentos baratos (dos formas de blanco y negro y, si la imagen es
