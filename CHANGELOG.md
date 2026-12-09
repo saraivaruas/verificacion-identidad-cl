@@ -5,6 +5,13 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Rutificador** (`18db95e`): `Rutificador.Revisar` dice si el RUT escrito es verdadero en lo que se puede comprobar
+  sin consultar al Registro Civil: solo números, puntos, guion y K; de 6 a 8 dígitos más el verificador; dígito
+  verificador correcto (módulo 11); y que no sea un RUT de ejemplo (todos los dígitos iguales, 12.345.678-5,
+  98.765.432-1…). Cada caso con su mensaje para la persona. Con `ExigirRutYReverso` (activado por defecto) la
+  verificación exige un RUT válido y la foto del reverso, y que el RUT del QR sea el escrito («El RUT escrito no es el
+  del carnet…»); si no, queda «no concluyente». La revisión inmediata del reverso también avisa si el RUT está mal
+  escrito. No consulta servicios externos. 95 pruebas.
 - **Prueba de vida y selfie en una ventana modal** (`cc2ca4b`): el botón abre una ventana con la cámara, el guion de
   giros y la selfie; el resultado y la constancia salen ahí mismo. La cámara se apaga apenas se saca la selfie.
   Cancelar (o Esc) cierra la ventana, apaga la cámara y descarta lo tomado sin enviar nada. Con el resultado se
