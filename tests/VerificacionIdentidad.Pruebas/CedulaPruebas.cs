@@ -92,3 +92,28 @@ public class LectorReversoPruebas
         return b;
     }
 }
+
+public class LectorReversoRobustoPruebas
+{
+    private const string Enlace = "https://portal.sidiv.registrocivil.cl/docstatus?RUN=12345678-5&type=CEDULA&serial=123456789";
+
+    [Fact]
+    public void Lee_un_qr_chico_y_borroso_en_una_esquina_de_una_foto_grande()
+    {
+        // Simula una foto de cámara de computador: el QR ocupa poco y está algo desenfocado.
+        using var foto = new SKBitmap(new SKImageInfo(1920, 1080, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var lienzo = new SKCanvas(foto))
+        {
+            lienzo.Clear(new SKColor(200, 205, 210));
+            var m = new ZXing.QrCode.QRCodeWriter().encode(Enlace, ZXing.BarcodeFormat.QR_CODE, 0, 0);
+            using var qr = new SKBitmap(m.Width, m.Height);
+            for (var y = 0; y < m.Height; y++) for (var x = 0; x < m.Width; x++) qr.SetPixel(x, y, m[x, y] ? new SKColor(40, 40, 50) : new SKColor(235, 235, 230));
+            using var img = SKImage.FromBitmap(qr);
+            using var desenfoque = new SKPaint { ImageFilter = SKImageFilter.CreateBlur(1.2f, 1.2f) };
+            lienzo.DrawImage(img, new SKRect(1500, 700, 1500 + 150, 700 + 150), new SKSamplingOptions(SKFilterMode.Linear), desenfoque);
+        }
+        var d = LectorReverso.Leer(foto);
+        Assert.True(d.Interpretado);
+        Assert.Equal("12345678-5", d.Run?.ToString());
+    }
+}
