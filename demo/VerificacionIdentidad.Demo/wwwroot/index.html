@@ -140,8 +140,10 @@ for (const lado of ['anverso', 'reverso'])
   $(lado).addEventListener('change', () => mostrar(lado, $(lado).files[0] || null));
 
 // Cámara para el carnet: la trasera en el teléfono, sin espejo (para que el texto se lea derecho) y a la mayor
-// resolución que dé. No hay botón de capturar: la cámara manda una foto del recuadro cada medio segundo al servidor y
-// se queda con la primera que sirve (la cara bien visible, o el QR leído). Así la persona solo acerca o aleja el carnet.
+// resolución que dé. No hay botón de capturar: la cámara manda fotos seguidas al servidor y se queda con la que sirve.
+// Anverso: va el cuadro entero de la cámara, para que el servidor encuentre la tarjeta por sus bordes (así no acepta la
+// cara de la persona, como pasó el 8-dic), y se exigen dos cuadros seguidos buenos, con el carnet quieto.
+// Reverso: va el recuadro guía en su resolución original; el servidor lo lee con el lector de QR de WeChat.
 let flujoCarnet = null, escaneo = 0;
 function cerrarCamaraCarnet() {
   escaneo++;                                   // detiene el escaneo en curso
@@ -159,7 +161,7 @@ document.querySelectorAll('[data-camara]').forEach(b => b.onclick = async () => 
     return;
   }
   $('tituloCarnet').textContent = lado === 'anverso'
-    ? 'Pon el lado de la foto del carnet dentro del recuadro, sin reflejos. Se captura solo cuando se vea bien.'
+    ? 'Pon el carnet entero dentro del recuadro, con el lado de la foto hacia la cámara, sobre un fondo de otro color y sin reflejos. Se captura solo cuando se vea bien.'
     : 'Pon el código QR dentro del cuadrado y acércalo o aléjalo despacio hasta que se lea. Se captura solo.';
   document.querySelector('.guia').classList.toggle('cuadrada', lado === 'reverso');
   const video = $('videoCarnet');
@@ -175,7 +177,8 @@ $('cancelarCarnet').onclick = cerrarCamaraCarnet;
 function recorteGuia(video, lado) {
   const W = video.videoWidth, H = video.videoHeight;
   let w, h;
-  if (lado === 'reverso') { w = h = Math.min(W, H, H * 0.65 * 1.1); }
+  if (lado === 'anverso') { w = W; h = H; }
+  else if (lado === 'reverso') { w = h = Math.min(W, H, H * 0.65 * 1.1); }
   else { w = W * 0.84 * 1.08; h = w * 54 / 85.6; if (h > H) { h = H; w = Math.min(W, h * 85.6 / 54); } }
   const x = (W - w) / 2, y = (H - h) / 2;
   const c = document.createElement('canvas');
@@ -186,21 +189,23 @@ function recorteGuia(video, lado) {
 
 async function escanear(lado, token) {
   const video = $('videoCarnet'), estado = $('estadoCarnet'), inicio = performance.now();
-  let intentos = 0;
+  let intentos = 0, buenosSeguidos = 0;
   estado.className = 'revision espera'; estado.textContent = 'Buscando…';
   while (token === escaneo) {
     const foto = await recorteGuia(video, lado);
     const datos = new FormData();
     datos.append('lado', lado); datos.append('foto', foto, lado + '.jpg');
     datos.append('run', $('run').value); datos.append('documento', $('documento').value);
-    datos.append('rapido', '1'); datos.append('automatico', '1');
+    // El reverso alterna: tres lecturas rápidas y una completa (con realce de bordes y contraste).
+    datos.append('rapido', lado === 'reverso' && intentos % 4 === 3 ? '0' : '1'); datos.append('automatico', '1');
     datos.append('videoAncho', video.videoWidth); datos.append('videoAlto', video.videoHeight);
     let r;
     try { r = await (await fetch('revisar-carnet', { method: 'POST', body: datos })).json(); }
     catch (e) { r = { sirve: false, problemas: ['No se pudo revisar: ' + e.message] }; }
     if (token !== escaneo) return;
     intentos++;
-    if (r.sirve) { aceptar(lado, foto); cerrarCamaraCarnet(); return; }
+    if (r.sirve && (lado === 'reverso' || ++buenosSeguidos >= 2)) { aceptar(lado, foto); cerrarCamaraCarnet(); return; }
+    if (!r.sirve) buenosSeguidos = 0;
     if (r.codigoLeido) {
       // El QR se leyó pero no calza con el RUN o el documento escritos: no sirve seguir escaneando.
       cerrarCamaraCarnet(); rechazar(lado, r.problemas); return;
@@ -210,7 +215,7 @@ async function escanear(lado, token) {
       + (segundos >= 15 ? (lado === 'reverso'
           ? '<br><b>Tu cámara no logra leer el código.</b> Puedes cancelar y seguir sin el reverso (es opcional), o subir una foto sacada con el teléfono.'
           : '<br><b>No se logra ver bien la cara del carnet.</b> Prueba con más luz y sin reflejos, o sube una foto sacada con el teléfono.') : '');
-    await espera(350);
+    await espera(r.sirve ? 0 : 250);
   }
 }
 
