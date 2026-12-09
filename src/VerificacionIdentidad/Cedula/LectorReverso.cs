@@ -27,8 +27,17 @@ public static class LectorReverso
     /// <param name="rapido">Solo los intentos baratos (imagen completa con las dos formas de blanco y negro, y agrandada si es
     /// chica): para el escaneo continuo de la cámara, que manda varias fotos por segundo con el código ya llenando la
     /// imagen.</param>
-    public static DatosReverso Leer(SKBitmap reverso, bool rapido = false)
+    /// <param name="wechat">Lector de WeChat (OpenCV), que se prueba primero; si no lee nada se sigue con ZXing.Net, que
+    /// además reconoce el PDF417 de las cédulas antiguas.</param>
+    public static DatosReverso Leer(SKBitmap reverso, bool rapido = false, LectorQrWeChat? wechat = null)
     {
+        if (wechat is not null)
+        {
+            var textos = wechat.Leer(reverso, rapido);
+            var cedula = textos.Select(InterpretarQr).FirstOrDefault(d => d.Interpretado);
+            if (cedula is not null) return cedula;
+            if (textos.Count > 0) return InterpretarQr(textos[0]);
+        }
         var intentos = rapido ? IntentosRapidos(reverso) : Intentos(reverso);
         var r = intentos.Select(Decodificar).FirstOrDefault(x => x is not null);
         if (r is null) return DatosReverso.SinCodigo;

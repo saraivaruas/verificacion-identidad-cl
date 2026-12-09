@@ -1,8 +1,9 @@
 bin/
 obj/
 .vs/
-# Los modelos (38 MB) no se versionan: se bajan con scripts/descargar-modelos.sh, que comprueba su huella SHA-256.
+# Los modelos (39 MB) no se versionan: se bajan con scripts/descargar-modelos.sh, que comprueba su huella SHA-256.
 modelos/*.onnx
+modelos/wechat_*
 # Fotos de prueba de personas reales: nunca al repositorio.
 fotos-prueba/
 # Números de las pruebas de la página demo (sin fotos ni RUN): no se versionan.

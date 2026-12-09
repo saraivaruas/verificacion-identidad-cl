@@ -137,3 +137,52 @@ public class LecturaRapidaPruebas
         Assert.True(LectorReverso.Leer(foto, rapido: true).Interpretado);
     }
 }
+
+public class LectorQrWeChatPruebas
+{
+    private const string Enlace = "https://portal.sidiv.registrocivil.cl/docstatus?RUN=12345678-5&type=CEDULA&serial=123456789&mrz=123456789512345";
+
+    /// <summary>Foto gris de 1280×720 con el QR a <paramref name="pxPorModulo"/> píxeles por módulo y desenfocado.</summary>
+    private static SKBitmap Foto(double pxPorModulo, float desenfoque)
+    {
+        var m = new ZXing.QrCode.QRCodeWriter().encode(Enlace, ZXing.BarcodeFormat.QR_CODE, 0, 0);
+        using var qr = new SKBitmap(m.Width, m.Height);
+        for (var y = 0; y < m.Height; y++) for (var x = 0; x < m.Width; x++) qr.SetPixel(x, y, m[x, y] ? new SKColor(30, 30, 30) : new SKColor(225, 225, 225));
+        var foto = new SKBitmap(new SKImageInfo(1280, 720, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using var lienzo = new SKCanvas(foto);
+        lienzo.Clear(new SKColor(170, 170, 170));
+        var lado = (float)(m.Width * pxPorModulo);
+        using var img = SKImage.FromBitmap(qr);
+        using var pincel = new SKPaint { ImageFilter = desenfoque > 0 ? SKImageFilter.CreateBlur(desenfoque, desenfoque) : null };
+        lienzo.DrawImage(img, new SKRect(600, 250, 600 + lado, 250 + lado), new SKSamplingOptions(SKFilterMode.Linear), pincel);
+        return foto;
+    }
+
+    [Fact]
+    public void WeChat_lee_un_qr_chico_y_desenfocado_que_ZXing_no_lee()
+    {
+        using var lector = new LectorQrWeChat(Modelos.Carpeta());
+        using var foto = Foto(2.5, 0.8f);
+        Assert.False(LectorReverso.Leer(foto).Interpretado);                 // solo ZXing.Net
+        var d = LectorReverso.Leer(foto, wechat: lector);
+        Assert.True(d.Interpretado);
+        Assert.Equal("12345678-5", d.Run?.ToString());
+    }
+
+    [Fact]
+    public void Sin_codigo_WeChat_no_inventa_nada()
+    {
+        using var lector = new LectorQrWeChat(Modelos.Carpeta());
+        using var gris = new SKBitmap(800, 600); gris.Erase(SKColors.Gray);
+        Assert.Empty(lector.Leer(gris));
+        Assert.Equal(DatosReverso.SinCodigo, LectorReverso.Leer(gris, wechat: lector));
+    }
+
+    [Fact]
+    public void Sin_los_modelos_no_hay_lector_WeChat_y_todo_sigue_con_ZXing()
+    {
+        Assert.Null(LectorQrWeChat.SiHayModelos(Path.GetTempPath()));
+        using var v = new VerificadorIdentidad();
+        Assert.True(v.LectorQrFuerte);
+    }
+}

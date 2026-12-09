@@ -75,6 +75,7 @@ public sealed class VerificadorIdentidad : IDisposable
     private readonly ReconocedorRostros _reconocedor;
     private readonly OpcionesVerificacion _op;
     private readonly PruebaDeVida _vida;
+    private readonly LectorQrWeChat? _qr;
 
     public VerificadorIdentidad(string? carpetaModelos = null, OpcionesVerificacion? opciones = null, OpcionesVida? opcionesVida = null)
     {
@@ -83,7 +84,11 @@ public sealed class VerificadorIdentidad : IDisposable
         _reconocedor = new ReconocedorRostros(Path.Combine(carpeta, Modelos.Reconocedor));
         _op = opciones ?? new OpcionesVerificacion();
         _vida = new PruebaDeVida(_detector, _reconocedor, opcionesVida);
+        _qr = LectorQrWeChat.SiHayModelos(carpeta);
     }
+
+    /// <summary>true si está el lector de QR de WeChat (sus modelos están en la carpeta).</summary>
+    public bool LectorQrFuerte => _qr is not null;
 
     /// <summary>Verificación con una selfie suelta, SIN prueba de vida: solo para pruebas y calibración. El registro real
     /// debe usar <see cref="VerificarConVida"/>, que exige las dos cosas.</summary>
@@ -161,7 +166,7 @@ public sealed class VerificadorIdentidad : IDisposable
         var problemas = new List<string>();
         using var img = Cargar(foto, "reverso", problemas, ladoMaximo: 2400);
         if (img is null) return new RevisionFoto(false, problemas);
-        var d = LectorReverso.Leer(img, rapido);
+        var d = LectorReverso.Leer(img, rapido, _qr);
         if (d.Formato is null)
             return new RevisionFoto(false, ["No se pudo leer el código QR. Saque otra foto: más cerca, con el código enfocado y sin reflejos."], Reverso: d);
         CruzarReverso(d, runEsperado, documentoEsperado, problemas);
@@ -178,7 +183,7 @@ public sealed class VerificadorIdentidad : IDisposable
             using var imgReverso = Cargar(reverso, "reverso", problemas, ladoMaximo: 2400);
             if (imgReverso is not null)
             {
-                datosReverso = LectorReverso.Leer(imgReverso);
+                datosReverso = LectorReverso.Leer(imgReverso, wechat: _qr);
                 reversoCoincide = CruzarReverso(datosReverso, runEsperado, documentoEsperado, problemas);
             }
         }
@@ -265,6 +270,7 @@ public sealed class VerificadorIdentidad : IDisposable
 
     public void Dispose()
     {
+        _qr?.Dispose();
         _detector.Dispose();
         _reconocedor.Dispose();
     }
