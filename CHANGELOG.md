@@ -5,6 +5,13 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Las imágenes solo sirven para verificar** (`224c028`, Ley 21.719: biometría = dato sensible): el formulario se lee
+  entero en memoria (ASP.NET pasaba a un archivo temporal todo lo de más de 64 KB), las fotos, cuadros y selfie se
+  sobrescriben con ceros apenas hay resultado (también en la revisión de cada lado del carnet), ya no se devuelven al
+  navegador los recortes de la cara y todas las respuestas llevan `Cache-Control: no-store`. La respuesta trae una
+  `constancia` (fecha, verificada sí/no, veredicto, prueba de vida, método) que es lo único que guardaría el DataHub.
+  Límite honesto: .NET puede dejar copias intermedias en memoria hasta que pasa el recolector; nunca en disco ni en
+  el registro.
 - **Vuelve el escaneo automático del carnet** (`0dc8f95`), a pedido de Jorge («crear un escáner bueno»), con las piezas
   nuevas: el anverso manda el cuadro entero de la cámara para que el servidor encuentre la tarjeta por sus bordes, y
   se acepta recién con dos cuadros buenos seguidos; el reverso manda el recuadro guía y el servidor lo lee con WeChat. (Estos ajustes de la página quedaron en `beffb52`: el commit anterior solo traía de vuelta el escáner.)
