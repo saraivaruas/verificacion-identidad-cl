@@ -1,15 +1,23 @@
 // Página de prueba de la librería. Recibe las fotos, las verifica en memoria y responde. No guarda fotos; solo anota
-// los números de cada prueba en registros-prueba/ (ver RegistroPruebas). Solo para el equipo de desarrollo: no tiene
+// los números de cada prueba en registros-prueba/ (ver RegistroPruebas).
+// Ley 21.719 (datos biométricos, sensibles): las imágenes solo sirven para esta verificación. No tocan el disco (el
+// formulario se lee entero en memoria), no vuelven al navegador (sin recortes de la cara) y apenas hay resultado se
+// sobrescriben con ceros. Lo único que queda es la constancia: fecha, veredicto y si pasó la prueba de vida. Solo para el equipo de desarrollo: no tiene
 // sesión ni protección para exponerla en internet.
+using Microsoft.AspNetCore.Http.Features;
 using VerificacionIdentidad;
 using VerificacionIdentidad.Vida;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 40 * 1024 * 1024);
-builder.Services.AddSingleton(_ => new VerificadorIdentidad(opciones: new OpcionesVerificacion { IncluirRecortes = true }));
+// Por defecto ASP.NET pasa a un archivo temporal todo archivo subido de más de 64 KB: aquí todo queda en memoria.
+builder.Services.Configure<FormOptions>(o => { o.MemoryBufferThreshold = 40 * 1024 * 1024; o.MultipartBodyLengthLimit = 40 * 1024 * 1024; });
+builder.Services.AddSingleton(_ => new VerificadorIdentidad());
 builder.Services.AddSingleton(new Desafios());
 
 var app = builder.Build();
+// Que ni el navegador ni un proxy guarden copia de las respuestas.
+app.Use(async (ctx, next) => { ctx.Response.Headers.CacheControl = "no-store"; await next(); });
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -22,6 +30,9 @@ static async Task<byte[]> Bytes(IFormFile f)
 
 static async Task<byte[]?> Leer(IFormCollection form, string nombre) =>
     form.Files.GetFile(nombre) is { Length: > 0 } f ? await Bytes(f) : null;
+
+// Sobrescribe con ceros las imágenes recibidas, para que no queden en la memoria del proceso esperando al recolector.
+static void Borrar(IEnumerable<byte[]?> imagenes) { foreach (var b in imagenes) if (b is not null) Array.Clear(b); }
 
 static string? Texto(IFormCollection form, string nombre) => string.IsNullOrWhiteSpace(form[nombre]) ? null : form[nombre].ToString();
 
@@ -39,8 +50,16 @@ static object Respuesta(ResultadoVerificacion r, long ms) => new
     vida = r.Vida,
     similitudSelfieVida = r.SimilitudSelfieVida,
     milisegundos = ms,
-    recorteSelfie = r.RecorteSelfie is null ? null : "data:image/png;base64," + Convert.ToBase64String(r.RecorteSelfie),
-    recorteCedula = r.RecorteCedula is null ? null : "data:image/png;base64," + Convert.ToBase64String(r.RecorteCedula),
+    // Lo único que guardaría el DataHub en la cuenta: sin imágenes, sin huella de la cara, sin RUN.
+    constancia = new
+    {
+        fechaUtc = DateTime.UtcNow,
+        verificada = r.Veredicto == Veredicto.Coincide && r.PruebaDeVida,
+        veredicto = r.Veredicto.ToString(),
+        pruebaDeVida = r.PruebaDeVida,
+        metodo = "cédula + selfie + prueba de vida",
+        imagenesBorradas = true,
+    },
 };
 
 // Se exigen prueba de vida y selfie: primero se pide un desafío (la secuencia de giros) y después se mandan los cuadros
@@ -62,10 +81,15 @@ app.MapPost("/verificar-vivo", async (HttpRequest req, VerificadorIdentidad veri
     var cuadros = new List<byte[]>();
     foreach (var f in form.Files.GetFiles("cuadros")) cuadros.Add(await Bytes(f));
 
+    var reverso = await Leer(form, "reverso");
     var cronometro = System.Diagnostics.Stopwatch.StartNew();
-    var r = verificador.VerificarConVida(anverso, desafio, cuadros, selfie, await Leer(form, "reverso"), Texto(form, "run"), Texto(form, "documento"));
-    await RegistroPruebas.Anotar(r, cronometro.ElapsedMilliseconds, r.Vida);
-    return Results.Ok(Respuesta(r, cronometro.ElapsedMilliseconds));
+    try
+    {
+        var r = verificador.VerificarConVida(anverso, desafio, cuadros, selfie, reverso, Texto(form, "run"), Texto(form, "documento"));
+        await RegistroPruebas.Anotar(r, cronometro.ElapsedMilliseconds, r.Vida);
+        return Results.Ok(Respuesta(r, cronometro.ElapsedMilliseconds));
+    }
+    finally { Borrar([anverso, selfie, reverso, .. cuadros]); }
 }).DisableAntiforgery();
 
 // Revisión inmediata de una foto del carnet: si no sirve, la página pide otra antes de seguir.
@@ -76,8 +100,13 @@ app.MapPost("/revisar-carnet", async (HttpRequest req, VerificadorIdentidad veri
     var lado = Texto(form, "lado");
     if (foto is null || lado is not ("anverso" or "reverso")) return Results.BadRequest(new { error = "Falta la foto o el lado del carnet." });
     var cronometro = System.Diagnostics.Stopwatch.StartNew();
-    var r = lado == "anverso" ? verificador.RevisarAnverso(foto)
-        : verificador.RevisarReverso(foto, Texto(form, "run"), Texto(form, "documento"), rapido: Texto(form, "rapido") == "1");
+    RevisionFoto r;
+    try
+    {
+        r = lado == "anverso" ? verificador.RevisarAnverso(foto)
+            : verificador.RevisarReverso(foto, Texto(form, "run"), Texto(form, "documento"), rapido: Texto(form, "rapido") == "1");
+    }
+    finally { Array.Clear(foto); }
     var camara = new { automatico = Texto(form, "automatico") == "1", videoAncho = Texto(form, "videoAncho"), videoAlto = Texto(form, "videoAlto"), bytes = foto.Length };
     await RegistroPruebas.AnotarRevision(lado, r, cronometro.ElapsedMilliseconds, camara);
     return Results.Ok(new { r.Sirve, r.Problemas, codigoLeido = r.Reverso?.Formato is not null, milisegundos = cronometro.ElapsedMilliseconds });
