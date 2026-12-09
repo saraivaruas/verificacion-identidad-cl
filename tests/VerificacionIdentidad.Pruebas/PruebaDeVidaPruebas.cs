@@ -48,7 +48,8 @@ public class PruebaDeVidaPruebas
     [Theory]
     [InlineData(0.50, P.Frente)]
     [InlineData(0.58, P.Frente)]
-    [InlineData(0.62, P.Intermedia)]
+    [InlineData(0.62, P.Frente)]
+    [InlineData(0.64, P.Intermedia)]
     [InlineData(0.70, P.Izquierda)]
     [InlineData(0.30, P.Derecha)]
     [InlineData(0.36, P.Intermedia)]
@@ -139,5 +140,64 @@ public class FrontalidadPruebas
         SKPoint[] b = [new(70, 50), new(40, 50), new(64, 70), new(45, 90), new(65, 90)];
         Assert.Equal(0.8, Calidad.Frontalidad(a), 3);
         Assert.Equal(Calidad.Frontalidad(a), Calidad.Frontalidad(b), 6);
+    }
+}
+
+/// <summary>Tomas reales del 8-dic-2026 (frontalidad de cada cuadro, sacada del registro de pruebas; sin imágenes).</summary>
+public class TomasRealesPruebas
+{
+    private static List<double?> F(params double[] v) => v.Select(x => (double?)x).ToList();
+
+    private static bool Pasa(IReadOnlyList<double?> fr, params Giro[] pasos)
+    {
+        using var det = new DetectorRostros(Modelos.Ruta(Modelos.Detector));
+        using var rec = new ReconocedorRostros(Modelos.Ruta(Modelos.Reconocedor));
+        var v = new PruebaDeVida(det, rec);
+        return PruebaDeVida.SigueLaSecuencia(v.Visto(fr), PruebaDeVida.Esperado(new Desafio("x", pasos, DateTime.UtcNow)));
+    }
+
+    [Fact]
+    public void Frente_corrido_a_0_42_y_un_cuadro_movido_entre_dos_giros_al_mismo_lado_ahora_pasa()
+    {
+        // Antes se rechazaba: el frente de la persona era ~0,42 y el regreso al frente entre los dos primeros giros
+        // tenía un cuadro en 0,40 que lo cortaba, así que dos giros a la izquierda se contaban como uno.
+        var fr = F(0.41, 0.4, 0.42, 0.45, 0.42, 0.41, 0.43, 0.4, 0.44, 0.5, 0.61, 0.48, 0.49, 0.49, 0.54, 1.21, 1.33, 1.46, 1.54, 1.53, 1.25, 1.45, 1.53, 1.07, 0.73, 0.52, 0.4, 0.51, 0.99, 1.53, 1.59, 1.2, 0.46, 0.41, 0.42, 0.49, 0.52, 0.5, 0.51, 0.49, 0.68, 1.36, 2.02, 1.33, 1.96, 1.31, 1.27, 0.89, 0.64, 0.45);
+        Assert.True(Pasa(fr, Giro.Izquierda, Giro.Izquierda, Giro.Izquierda));
+        Assert.False(Pasa(fr, Giro.Izquierda, Giro.Derecha, Giro.Izquierda));
+    }
+
+    [Fact]
+    public void Tomas_que_ya_pasaban_siguen_pasando()
+    {
+        Assert.True(Pasa(F(0.54, 0.54, 0.55, 0.49, 0.47, 0.45, 0.49, 0.4, 0.01, -0.78, -3.79, -5.78, -2.29, -2.21, -2.02, -0.04, 0.37, 0.52, 0.53, -0.08, -0.95, -14.85, -24.43, -2.58, -14.83, -23.52, -0.08, 0.38, 0.53, 0.53, 0.54, 0.52, 1.54, 1.39, 1.16, 1.79, 1.18, 1.85, 1.0, 0.58, 0.45),
+            Giro.Derecha, Giro.Derecha, Giro.Izquierda));
+        Assert.True(Pasa(F(0.51, 0.5, 0.51, 0.53, 0.47, 0.53, 0.5, 0.49, 0.51, 0.5, 0.53, 0.51, 0.54, 0.59, 0.94, 1.46, 1.75, 1.94, 1.79, 2.05, 2.2, 1.17, 0.78, 0.56, 0.5, 0.87, 1.34, 1.54, 1.53, 1.68, 1.4, 0.49, 0.52, 0.47, 0.46, 0.47, 0.64, 2.12, 1.36, 1.51, 1.88, 1.42, 1.76, 1.63, 1.57, 1.43, 0.78, 0.6),
+            Giro.Izquierda, Giro.Izquierda, Giro.Izquierda));
+    }
+
+    [Fact]
+    public void La_toma_con_el_primer_giro_al_lado_contrario_se_sigue_rechazando()
+    {
+        var fr = F(0.47, 0.49, 0.45, 0.49, 0.49, 0.49, 0.51, 0.5, 0.51, 0.53, 0.54, 0.52, 0.48, 0.45, 0.41, 0.01, -0.31, -1.5, -3.28, -1.07, -0.62, -1.68, -1.28, -0.64, -0.25, 0.34, 0.5, 0.5, 0.53, -0.16, -7.67, -0.99, -1.7, -0.81, -1.0, -0.05, 0.38, 0.57, 0.62, 1.42, 1.32, 1.37, 1.3, 1.33, 1.42, 1.34, 1.35, 1.41, 1.33);
+        Assert.False(Pasa(fr, Giro.Izquierda, Giro.Derecha, Giro.Izquierda));
+    }
+
+    [Fact]
+    public void Una_foto_que_no_gira_nunca_pasa_aunque_se_mueva_un_poco()
+    {
+        var azar = new Random(3);
+        var fr = Enumerable.Range(0, 48).Select(_ => (double?)(0.47 + azar.NextDouble() * 0.06)).ToList();
+        Assert.False(Pasa(fr, Giro.Izquierda, Giro.Derecha, Giro.Izquierda));
+    }
+
+    [Fact]
+    public void El_frente_propio_se_mide_al_comienzo_y_se_limita_a_un_rango_razonable()
+    {
+        using var det = new DetectorRostros(Modelos.Ruta(Modelos.Detector));
+        using var rec = new ReconocedorRostros(Modelos.Ruta(Modelos.Reconocedor));
+        var v = new PruebaDeVida(det, rec);
+        Assert.Equal(0.415, v.Referencia(F(0.41, 0.4, 0.42, 0.45, 0.42, 0.41, 1.5, 1.5)), 3);
+        Assert.Equal(0.65, v.Referencia(F(1.4, 1.5, 1.3)), 3);
+        Assert.Equal(0.5, v.Referencia([null, null]), 3);
     }
 }

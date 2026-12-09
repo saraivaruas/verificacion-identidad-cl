@@ -6,11 +6,19 @@ namespace VerificacionIdentidad.Vida;
 /// <summary>Umbrales de la prueba de vida. Valores de partida: se calibran con el registro de pruebas.</summary>
 public sealed record OpcionesVida
 {
-    /// <summary>Cuánto debe alejarse la frontalidad de 0,5 para contar como cabeza girada.</summary>
+    /// <summary>Cuánto debe alejarse la frontalidad del frente propio de la persona para contar como cabeza girada.</summary>
     public double UmbralGiro { get; init; } = 0.17;
 
-    /// <summary>Hasta cuánto puede alejarse de 0,5 para contar como mirando de frente.</summary>
-    public double ToleranciaFrente { get; init; } = 0.09;
+    /// <summary>Hasta cuánto puede alejarse del frente propio para contar como mirando de frente. Era 0,09: en la prueba
+    /// real del 8-dic el frente de la persona oscilaba entre 0,40 y 0,45 y cuadros sueltos quedaban fuera.</summary>
+    public double ToleranciaFrente { get; init; } = 0.12;
+
+    /// <summary>Cuántos cuadros del comienzo (cuando se pide mirar de frente) se usan para medir el frente propio de la
+    /// persona. Con la cámara corrida o la cabeza algo ladeada el frente no es 0,5 (en la prueba real fue 0,42).</summary>
+    public int CuadrosParaReferencia { get; init; } = 6;
+
+    /// <summary>El frente propio se acepta solo dentro de este rango; fuera de él la persona empezó girada.</summary>
+    public (double Min, double Max) RangoReferencia { get; init; } = (0.35, 0.65);
 
     /// <summary>Cuadros seguidos que debe durar una posición para contarla (evita que un cuadro suelto la invente).</summary>
     public int CuadrosMinimosPorPosicion { get; init; } = 2;
@@ -18,8 +26,10 @@ public sealed record OpcionesVida
     /// <summary>Parte mínima de los cuadros que deben tener exactamente una cara.</summary>
     public double ParteMinimaConCara { get; init; } = 0.6;
 
-    /// <summary>Similitud mínima entre la mejor cara de frente y las otras de frente (misma persona en toda la toma).</summary>
-    public float SimilitudMinimaFrente { get; init; } = 0.55f;
+    /// <summary>Similitud mínima entre la mejor cara de frente y las otras de frente (misma persona en toda la toma).
+    /// Era 0,55: en la prueba real un cuadro de frente tomado en movimiento dio 0,47 siendo la misma persona. Un cambio
+    /// de persona da mucho menos, y la selfie final se compara además con la mejor cara de la toma.</summary>
+    public float SimilitudMinimaFrente { get; init; } = 0.40f;
 
     /// <summary>Lo mismo para las caras giradas, que se parecen menos aunque sea la misma persona.</summary>
     public float SimilitudMinimaGiro { get; init; } = 0.25f;
@@ -36,6 +46,7 @@ public sealed record OpcionesVida
 /// <param name="Esperado">Posiciones pedidas: «frente», «izquierda», «derecha».</param>
 /// <param name="Visto">Posiciones que se vieron, en orden, ya sin repeticiones.</param>
 /// <param name="Frontalidades">Frontalidad de cada cuadro (null si no tenía una sola cara), para calibrar.</param>
+/// <param name="Referencia">Frente propio de la persona medido al comienzo; los giros se miden desde ahí.</param>
 public sealed record ResultadoVida(
     bool Superada,
     IReadOnlyList<string> Problemas,
@@ -45,7 +56,8 @@ public sealed record ResultadoVida(
     int CuadrosConUnaCara,
     IReadOnlyList<double?> Frontalidades,
     float? SimilitudMinimaFrente,
-    float? SimilitudMinimaGiro);
+    float? SimilitudMinimaGiro,
+    double Referencia = 0.5);
 
 /// <summary>Prueba de vida activa: la persona sigue una secuencia de giros al azar mientras la cámara toma cuadros.
 /// Detecta una foto impresa o en pantalla (su frontalidad no cambia al girarla), un video grabado antes que no siga la
@@ -57,7 +69,7 @@ public sealed class PruebaDeVida(DetectorRostros detector, ReconocedorRostros re
 
     public enum Posicion { Frente, Izquierda, Derecha, Intermedia, SinCara }
 
-    private sealed record Cuadro(int Indice, SKBitmap Imagen, Rostro? Cara, double? Frontalidad, Posicion Posicion, bool VariasCaras);
+    private sealed record Cuadro(int Indice, SKBitmap Imagen, Rostro? Cara, double? Frontalidad, bool VariasCaras);
 
     /// <summary>Evalúa los cuadros. Si la prueba se supera, <paramref name="mejorCuadro"/> es la imagen más de frente,
     /// que se usa como selfie (así la selfie sale de la misma toma y no se puede cambiar por otra foto).</summary>
@@ -75,29 +87,32 @@ public sealed class PruebaDeVida(DetectorRostros detector, ReconocedorRostros re
         var cuadros = imagenes.Select((img, i) =>
         {
             var caras = detector.Detectar(img);
-            if (caras.Count != 1) return new Cuadro(i, img, null, null, Posicion.SinCara, caras.Count > 1);
-            var f = Calidad.Frontalidad(caras[0].Puntos);
-            return new Cuadro(i, img, caras[0], f, Clasificar(f), false);
+            return caras.Count == 1
+                ? new Cuadro(i, img, caras[0], Calidad.Frontalidad(caras[0].Puntos), false)
+                : new Cuadro(i, img, null, null, caras.Count > 1);
         }).ToList();
+        var frontalidades = cuadros.Select(c => c.Frontalidad).ToList();
+        var referencia = Referencia(frontalidades);
+        var posiciones = frontalidades.Select(f => f is null ? Posicion.SinCara : Clasificar(f.Value - referencia + 0.5)).ToList();
 
         var conCara = cuadros.Count(c => c.Cara is not null);
         if (cuadros.Any(c => c.VariasCaras)) problemas.Add("Apareció más de una cara durante la prueba.");
         if (conCara < _op.ParteMinimaConCara * cuadros.Count) problemas.Add("La cara no se vio en buena parte de la toma: acérquese y mantenga la cara en el cuadro.");
 
-        var visto = Secuencia(cuadros.Select(c => c.Posicion).ToList(), _op.CuadrosMinimosPorPosicion).Select(Nombre).ToList();
+        var visto = Secuencia(posiciones, _op.CuadrosMinimosPorPosicion).Select(Nombre).ToList();
         if (!SigueLaSecuencia(visto, esperado))
             problemas.Add(visto.Count(v => v != "frente") == 0
                 ? "No se vio girar la cabeza (una foto o una pantalla no cambian al girarlas)."
                 : "Los giros no siguieron la secuencia pedida.");
 
         float? minFrente = null, minGiro = null;
-        var frentes = cuadros.Where(c => c.Posicion == Posicion.Frente).ToList();
+        var frentes = cuadros.Where(c => posiciones[c.Indice] == Posicion.Frente).ToList();
         if (frentes.Count > 0)
         {
-            var mejor = frentes.OrderBy(c => Math.Abs(c.Frontalidad!.Value - 0.5)).ThenByDescending(c => c.Cara!.Area).First();
+            var mejor = frentes.OrderBy(c => Math.Abs(c.Frontalidad!.Value - referencia)).ThenByDescending(c => c.Cara!.Area).First();
             var huellaMejor = Huella(mejor);
             minFrente = Muestra(frentes.Where(c => c != mejor), 4).Select(c => ReconocedorRostros.Similitud(huellaMejor, Huella(c))).DefaultIfEmpty(1f).Min();
-            minGiro = Muestra(cuadros.Where(c => c.Posicion is Posicion.Izquierda or Posicion.Derecha && Math.Abs(c.Frontalidad!.Value - 0.5) <= _op.GiroMaximoParaComparar), 4)
+            minGiro = Muestra(cuadros.Where(c => posiciones[c.Indice] is Posicion.Izquierda or Posicion.Derecha && Math.Abs(c.Frontalidad!.Value - referencia) <= _op.GiroMaximoParaComparar), 4)
                 .Select(c => ReconocedorRostros.Similitud(huellaMejor, Huella(c))).Cast<float?>().DefaultIfEmpty(null).Min();
             if (minFrente < _op.SimilitudMinimaFrente || minGiro < _op.SimilitudMinimaGiro)
                 problemas.Add("La cara no parece ser la misma durante toda la toma.");
@@ -107,7 +122,26 @@ public sealed class PruebaDeVida(DetectorRostros detector, ReconocedorRostros re
 
         var superada = problemas.Count == 0;
         if (!superada) mejorCuadro = null;
-        return new ResultadoVida(superada, problemas, esperado, visto, cuadros.Count, conCara, cuadros.Select(c => c.Frontalidad).ToList(), minFrente, minGiro);
+        return new ResultadoVida(superada, problemas, esperado, visto, cuadros.Count, conCara, frontalidades, minFrente, minGiro, referencia);
+    }
+
+    /// <summary>Frente propio: mediana de los primeros cuadros con cara (cuando se pide mirar de frente), limitada al
+    /// rango aceptado. Sin cuadros, 0,5.</summary>
+    internal double Referencia(IReadOnlyList<double?> frontalidades)
+    {
+        var primeros = frontalidades.Where(f => f is not null).Take(_op.CuadrosParaReferencia).Select(f => f!.Value).Order().ToList();
+        if (primeros.Count == 0) return 0.5;
+        var mediana = primeros.Count % 2 == 1 ? primeros[primeros.Count / 2] : (primeros[primeros.Count / 2 - 1] + primeros[primeros.Count / 2]) / 2;
+        return Math.Clamp(mediana, _op.RangoReferencia.Min, _op.RangoReferencia.Max);
+    }
+
+    /// <summary>Posiciones sostenidas que se ven en una toma, a partir de la frontalidad de cada cuadro (para pruebas y
+    /// para recalcular con registros guardados).</summary>
+    internal List<string> Visto(IReadOnlyList<double?> frontalidades)
+    {
+        var referencia = Referencia(frontalidades);
+        var posiciones = frontalidades.Select(f => f is null ? Posicion.SinCara : Clasificar(f.Value - referencia + 0.5)).ToList();
+        return Secuencia(posiciones, _op.CuadrosMinimosPorPosicion).Select(Nombre).ToList();
     }
 
     internal Posicion Clasificar(double f)
@@ -127,13 +161,13 @@ public sealed class PruebaDeVida(DetectorRostros detector, ReconocedorRostros re
         return r;
     }
 
-    /// <summary>Convierte las posiciones de cada cuadro en la secuencia de posiciones sostenidas: descarta las
-    /// intermedias y los cuadros sin cara, exige que cada posición dure <paramref name="minimo"/> cuadros seguidos y une
-    /// las repetidas.</summary>
+    /// <summary>Convierte las posiciones de cada cuadro en la secuencia de posiciones sostenidas: primero descarta las
+    /// intermedias y los cuadros sin cara (un cuadro movido no corta un tramo, como pasó en la prueba real), después
+    /// exige que cada posición dure <paramref name="minimo"/> cuadros y une las repetidas.</summary>
     internal static List<Posicion> Secuencia(IReadOnlyList<Posicion> posiciones, int minimo)
     {
         var tramos = new List<(Posicion P, int N)>();
-        foreach (var p in posiciones)
+        foreach (var p in posiciones.Where(p => p is not (Posicion.Intermedia or Posicion.SinCara)))
         {
             if (tramos.Count > 0 && tramos[^1].P == p) tramos[^1] = (p, tramos[^1].N + 1);
             else tramos.Add((p, 1));
@@ -141,7 +175,7 @@ public sealed class PruebaDeVida(DetectorRostros detector, ReconocedorRostros re
         var r = new List<Posicion>();
         foreach (var (p, n) in tramos)
         {
-            if (p is Posicion.Intermedia or Posicion.SinCara || n < minimo) continue;
+            if (n < minimo) continue;
             if (r.Count == 0 || r[^1] != p) r.Add(p);
         }
         return r;
