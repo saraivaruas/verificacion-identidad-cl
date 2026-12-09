@@ -2,8 +2,8 @@
 
 ## Objetivo
 Comprobar en línea que quien se registra con un RUN y un número de documento es el titular de esa cédula, no solo
-que los datos calcen entre sí. Nació como colaboración con Invest HUB (registro de emprendedores), donde está en
-evaluación. La librería compara la cara de la cédula con una
+que los datos calcen entre sí. Nació como colaboración con Invest HUB, la plataforma de emprendedores de la Municipalidad de
+Providencia (registro de emprendedores), donde está en evaluación. La librería compara la cara de la cédula con una
 selfie y lee el código del reverso para cruzar RUN y número de documento.
 
 ## Etapas

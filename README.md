@@ -9,8 +9,8 @@ Autor: **Jorge Luis Saraiva Ruas** ([@saraivaruas](https://github.com/saraivarua
 
 ## Origen: colaboración con Invest HUB
 
-Nació como colaboración con **Invest HUB**, plataforma municipal de apoyo a emprendedores desarrollada por el mismo
-autor, para comprobar en línea que quien se registra es el titular de la cédula que presenta. En Invest HUB está **en
+Nació como colaboración con **Invest HUB**, la plataforma de apoyo a emprendedores de la **Municipalidad de
+Providencia**, de la que el autor es el desarrollador, para comprobar en línea que quien se registra es el titular de la cédula que presenta. En Invest HUB está **en
 evaluación**: se integrará si las pruebas con personas reales dan buenos resultados y se aprueba el tratamiento de
 datos biométricos. Se publica aparte para que cualquier sistema sin fines comerciales pueda usarla.
 
