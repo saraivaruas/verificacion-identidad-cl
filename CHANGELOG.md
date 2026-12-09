@@ -5,6 +5,10 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Lectura rápida del QR** (`b9ff60f`): en la tercera prueba real el reverso sacado con la cámara del computador se
+  rechazó 6 veces seguidas (cada revisión completa tardaba ~1,2 s). `LectorReverso.Leer(img, rapido: true)` y
+  `RevisarReverso(…, rapido: true)` hacen solo los intentos baratos (dos formas de blanco y negro y, si la imagen es
+  chica, agrandarla), para revisar varias fotos por segundo con el código ya llenando la imagen. 72 pruebas.
 - **Revisión inmediata de las fotos del carnet** (`cf3a52b`): `RevisarAnverso` comprueba apenas se saca la foto que se
   vea una cara de buen tamaño, nítida, sin oscuridad ni reflejo; `RevisarReverso`, que se lea el QR del Registro Civil
   y que coincida con el RUN y el número de documento si ya se escribieron. La página llama a `POST /revisar-carnet`
