@@ -5,6 +5,14 @@ Se prueba aparte del DataHub; si los resultados son buenos se integra al registr
 
 ## 2026-12-08
 
+- **Lector de QR de WeChat** (`31910fb`): se agrega OpenCvSharp 4.14 (con su runtime oficial para Linux x64) y el
+  lector de QR de WeChat de OpenCV, que usa una red para encontrar el código y otra para agrandarlo. Sus 4 modelos
+  (opencv_3rdparty, Apache 2.0, ~1 MB) se bajan con `scripts/descargar-modelos.sh` y se comprueba su huella. Banco de
+  80 fotos simuladas de webcam (QR de 1,6 a 4 px por módulo, desenfoque, JPEG al 40 % e inclinación): ZXing.Net leyó
+  23, el lector clásico de OpenCV 12, WeChat 45, y WeChat con realce de bordes y contraste 49. `LectorReverso.Leer`
+  prueba primero WeChat y después ZXing.Net (que sigue reconociendo el PDF417). Se probó y se descartó zxing-cpp: su
+  biblioteca para Linux exige glibc 2.38 (Ubuntu 24.04) y este equipo tiene 2.35. Lo que ninguno lee son códigos de
+  menos de ~2 px por módulo o muy desenfocados. 75 pruebas.
 - **Se quita la cámara del carnet** (`5eb5aca`): en la cuarta prueba real el escaneo del anverso aceptó al instante la
   cara de la persona que tenía delante la webcam (caras de 211 y 223 px muy nítidas; la del carnet mide ~140 px) y el
   del reverso hizo 50 intentos sin leer el QR con una cámara de 1280×720. Por decisión de Jorge el carnet vuelve a
