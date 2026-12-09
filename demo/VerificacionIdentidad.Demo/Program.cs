@@ -76,9 +76,11 @@ app.MapPost("/revisar-carnet", async (HttpRequest req, VerificadorIdentidad veri
     var lado = Texto(form, "lado");
     if (foto is null || lado is not ("anverso" or "reverso")) return Results.BadRequest(new { error = "Falta la foto o el lado del carnet." });
     var cronometro = System.Diagnostics.Stopwatch.StartNew();
-    var r = lado == "anverso" ? verificador.RevisarAnverso(foto) : verificador.RevisarReverso(foto, Texto(form, "run"), Texto(form, "documento"));
-    await RegistroPruebas.AnotarRevision(lado, r, cronometro.ElapsedMilliseconds);
-    return Results.Ok(new { r.Sirve, r.Problemas, milisegundos = cronometro.ElapsedMilliseconds });
+    var r = lado == "anverso" ? verificador.RevisarAnverso(foto)
+        : verificador.RevisarReverso(foto, Texto(form, "run"), Texto(form, "documento"), rapido: Texto(form, "rapido") == "1");
+    var camara = new { automatico = Texto(form, "automatico") == "1", videoAncho = Texto(form, "videoAncho"), videoAlto = Texto(form, "videoAlto"), bytes = foto.Length };
+    await RegistroPruebas.AnotarRevision(lado, r, cronometro.ElapsedMilliseconds, camara);
+    return Results.Ok(new { r.Sirve, r.Problemas, codigoLeido = r.Reverso?.Formato is not null, milisegundos = cronometro.ElapsedMilliseconds });
 }).DisableAntiforgery();
 
 app.Run();
