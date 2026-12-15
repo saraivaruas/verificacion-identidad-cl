@@ -6,6 +6,7 @@ Se prueba aparte, con una página de prueba propia, antes de usarse en un sistem
 ## 2026-12-15
 
 - `CONTRIBUTING.md`: cómo contribuir, con la regla de no subir fotos de cédulas ni datos de personas reales y la licencia de los aportes.
+- `CODE_OF_CONDUCT.md`: código de conducta del proyecto.
 
 ## 2026-12-08
 
