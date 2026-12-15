@@ -3,6 +3,10 @@
 Librería en C# (.NET 10) para comprobar que la persona de una selfie es la misma de la foto de su cédula de identidad.
 Se prueba aparte, con una página de prueba propia, antes de usarse en un sistema real.
 
+## 2026-12-15
+
+- `CONTRIBUTING.md`: cómo contribuir, con la regla de no subir fotos de cédulas ni datos de personas reales y la licencia de los aportes.
+
 ## 2026-12-08
 
 - **Municipalidad de Providencia** (`581234c`): con su autorización, el README y el plan nombran a Invest HUB como la
