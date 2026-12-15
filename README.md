@@ -16,6 +16,8 @@ datos biométricos. Se publica aparte para que cualquier sistema sin fines comer
 
 **Estado: en pruebas.** Ver `ROADMAP.md` y `CHANGELOG.md`.
 
+> **Se buscan colaboradores.** Puede ayudar con pruebas, calibración y documentación; nunca publique fotos de cédulas ni datos de personas reales. Si desea empezar, vea los [issues para una primera contribución](https://github.com/saraivaruas/verificacion-identidad-cl/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) o los que [piden ayuda](https://github.com/saraivaruas/verificacion-identidad-cl/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22); si tiene una idea o encontró un error, [abra un issue](https://github.com/saraivaruas/verificacion-identidad-cl/issues/new/choose). Los cambios entran por *pull request* (guía en [CONTRIBUTING.md](CONTRIBUTING.md)).
+
 ## Preparar
 
 ```bash
