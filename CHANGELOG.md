@@ -7,6 +7,7 @@ Se prueba aparte, con una página de prueba propia, antes de usarse en un sistem
 
 - `CONTRIBUTING.md`: cómo contribuir, con la regla de no subir fotos de cédulas ni datos de personas reales y la licencia de los aportes.
 - `CODE_OF_CONDUCT.md`: código de conducta del proyecto.
+- Plantillas de *issue* (error y mejora, con el aviso de no adjuntar fotos de cédulas) y de *pull request*.
 
 ## 2026-12-08
 
